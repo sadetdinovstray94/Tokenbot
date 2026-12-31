@@ -1,0 +1,1138 @@
+"""Mini App: FastAPI backend + Telegram bot, bitta jarayonda ishlaydi.
+
+Ishga tushirish:  uvicorn main:app --host 0.0.0.0 --port $PORT
+Kerakli o'zgaruvchilar: BOT_TOKEN, WEBAPP_URL, ADMIN_IDS, DATABASE_URL (env.example ga qarang).
+
+DATABASE_URL berilsa (Neon / PostgreSQL) ma'lumotlar doimiy saqlanadi.
+Berilmasa, SQLite fayli ishlatiladi (faqat sinash uchun: ko'p hostinglarda qayta
+ishga tushganda o'chib ketadi).
+"""
+import asyncio
+import hashlib
+import hmac
+import json
+import logging
+import os
+import random
+import re
+import sqlite3
+import time
+from contextlib import asynccontextmanager, contextmanager, suppress
+from urllib.parse import parse_qsl
+
+from aiogram import Bot, Dispatcher
+from aiogram.filters import Command, CommandObject, CommandStart
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    MenuButtonWebApp,
+    Message,
+    WebAppInfo,
+)
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+log = logging.getLogger("app")
+BASE = os.path.dirname(os.path.abspath(__file__))
+
+BOT_TOKEN = os.environ["BOT_TOKEN"]
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").rstrip("/")
+ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x}
+DB_PATH = os.getenv("DB_PATH", os.path.join(BASE, "game.db"))
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+USE_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+AD_BLOCK_ID = os.getenv("AD_BLOCK_ID", "")  # reklama tarmog'i (masalan Adsgram) bergan blok ID
+TZ_OFFSET = 5 * 3600  # Toshkent vaqti: "kun" yarim tunda almashadi
+
+if USE_PG:
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+
+# ===================== IQTISODIYOT SOZLAMALARI =====================
+# Hammasi shartli (placeholder). Haqiqiy reklama daromadingizga qarab o'zgartiring:
+# foydalanuvchiga berilgan token qiymati DOIM reklama daromadidan kam bo'lsin.
+WELCOME_BONUS = 20
+REFERRAL_BONUS = 100
+AD_REWARD = 10          # 1 ta reklama ko'rgani uchun token
+AD_COOLDOWN = 30        # reklamalar orasidagi minimal soniya
+AD_DAILY_CAP = 20       # kuniga TOKEN beradigan reklamalar (pul chiqimi shunga bog'liq)
+AD_TOTAL_CAP = 60       # kuniga barcha reklamalar (token + g'ildirak + avtokliker)
+# --- Tapalka ---
+ENERGY_MAX = 150        # boshlang'ich energiya sig'imi
+ENERGY_REGEN = 0.3      # soniyasiga energiya (0.3 = to'liq to'lishi ~8 daqiqa)
+TAP_POWER = 1           # bir bosishdagi ball
+# Upgradelar ball (tapalkada topilgan) evaziga olinadi. Narx = base * mult ** daraja
+UPGRADES = {
+    "tap":   {"field": "lvl_tap",   "max": 10, "base": 150, "mult": 1.9},                # +1 ball/bosish
+    "emax":  {"field": "lvl_emax",  "max": 10, "base": 200, "mult": 1.7, "step": 50},   # +50 energiya sig'imi
+    "regen": {"field": "lvl_regen", "max": 10, "base": 250, "mult": 1.8, "step": 0.1},  # +0.1 energiya/soniya
+}
+# Avtokliker: har AUTO_INTERVAL soniyada (daraja) ball. Darajasi REKLAMA ko'rib oshadi.
+AUTO_MAX = 30
+AUTO_INTERVAL = 10
+AUTO_ADS_STEP = 5       # 1-5 daraja: 1 reklama, 6-10: 2 reklama, 11-15: 3 ... 26-30: 6 reklama
+AUTO_RUN_SECONDS = 15 * 60  # avtokliker har yoqilganda 15 daqiqa ishlaydi, keyin 1 reklama bilan qayta yoqiladi
+TAP_GOAL = 1500         # kunlik sandiq uchun kerakli ochko
+CHEST_REWARD = 30
+WHEEL_SLICES = [5, 0, 10, 5, 20, 0, 50, 10]
+WHEEL_WEIGHTS = [24, 20, 16, 24, 6, 20, 1, 16]
+DAILY_BONUS = [10, 15, 20, 25, 30, 40, 60]
+LEAGUES = [0, 2000, 10000, 50000, 200000]  # jami topilgan token bo'yicha ligalar chegarasi
+# --- Yangi o'yinlar (natija serverda tekshiriladi) ---
+MEMORY_PAIRS = 8
+MEMORY_DAILY = 3                              # kuniga mukofotli o'yinlar
+MEMORY_REWARDS = [(12, 8), (18, 5), (None, 3)]  # (yurishlar <=, token)
+QUIZ_QUESTIONS = 10
+QUIZ_SECONDS = 60
+QUIZ_DAILY = 3                                # kuniga mukofotli raundlar
+QUIZ_MIN_CORRECT = 5                          # bundan kam to'g'ri javobga token yo'q
+QUIZ_TOKEN_PER_CORRECT = 1
+CATCH_SECONDS = 30
+CATCH_DAILY = 5
+CATCH_MAX_SCORE = 60                          # natija mijozdan keladi, shuning uchun cheklangan
+CATCH_POINTS = 5                              # TOKEN emas, BALL beradi (pul chiqimi yo'q)
+# Kunlik topshiriqlar (har kuni yangilanadi). field: daily jadvalidagi hisoblagich.
+QUESTS = [
+    {"id": "login", "type": "login", "field": "login", "goal": 1, "reward": 10},
+    {"id": "taps", "type": "taps", "field": "taps", "goal": 300, "reward": 15},
+    {"id": "taps2", "type": "taps", "field": "taps", "goal": 600, "reward": 30},
+    {"id": "spin", "type": "spin", "field": "spins", "goal": 1, "reward": 10},
+    {"id": "spin3", "type": "spin", "field": "spins", "goal": 3, "reward": 20},
+    {"id": "upgrade", "type": "upgrade", "field": "upgrades", "goal": 1, "reward": 15},
+    {"id": "ads", "type": "ads", "field": "ads", "goal": 3, "reward": 20},
+    {"id": "ads8", "type": "ads", "field": "ads", "goal": 8, "reward": 40},
+    {"id": "memory", "type": "memory", "field": "mem_wins", "goal": 1, "reward": 10},
+    {"id": "quiz", "type": "quiz", "field": "quiz_ok", "goal": 15, "reward": 15},
+]
+# Yutuqlar (bir marta olinadi, doimiy)
+ACHIEVEMENTS = [
+    {"id": "auto5", "type": "auto", "goal": 5, "reward": 30},
+    {"id": "auto15", "type": "auto", "goal": 15, "reward": 80},
+    {"id": "auto30", "type": "auto", "goal": 30, "reward": 200},
+    {"id": "power5", "type": "power", "goal": 5, "reward": 30},
+    {"id": "power10", "type": "power", "goal": 10, "reward": 80},
+    {"id": "streak7", "type": "streak", "goal": 7, "reward": 100},
+    {"id": "invites3", "type": "invites", "goal": 3, "reward": 100},
+    {"id": "invites10", "type": "invites", "goal": 10, "reward": 300},
+]
+# Narxlar shartli: haqiqiy reklama daromadingizga qarab o'zgartiring.
+PACKS = [
+    {"id": "ff100", "game": "Free Fire", "title": "100", "unit": "gem", "cost": 2500},
+    {"id": "ff310", "game": "Free Fire", "title": "310", "unit": "gem", "cost": 7000},
+    {"id": "ff520", "game": "Free Fire", "title": "520", "unit": "gem", "cost": 11500},
+    {"id": "ff1060", "game": "Free Fire", "title": "1060", "unit": "gem", "cost": 23000},
+]
+# Hamkor topshiriqlari (kanalga obuna). Bot kanalda ADMIN bo'lishi shart.
+PARTNER_TASKS = [
+    # {"id": "ch1", "chat": "@kanal_nomi", "url": "https://t.me/kanal_nomi", "reward": 50,
+    #  "title": {"en": "Join our channel", "ru": "Подпишись на канал", "uz": "Kanalga obuna bo'ling"}},
+]
+# ===================================================================
+
+LANGS = ("en", "ru", "uz")
+PACK_BY_ID = {p["id"]: p for p in PACKS}
+QUEST_BY_ID = {q["id"]: q for q in QUESTS}
+ACH_BY_ID = {a["id"]: a for a in ACHIEVEMENTS}
+rng = random.SystemRandom()
+BOT_USERNAME = ""
+
+bot = Bot(BOT_TOKEN)
+dp = Dispatcher()
+
+# Telegram ID lari 2^31 dan katta bo'lishi mumkin, shuning uchun BIGINT.
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    user_id BIGINT PRIMARY KEY, username TEXT, first_name TEXT,
+    lang TEXT NOT NULL DEFAULT 'en',
+    balance BIGINT NOT NULL DEFAULT 0 CHECK (balance >= 0),
+    earned BIGINT NOT NULL DEFAULT 0,
+    energy DOUBLE PRECISION NOT NULL DEFAULT 150, energy_ts DOUBLE PRECISION NOT NULL DEFAULT 0,
+    points BIGINT NOT NULL DEFAULT 0,
+    lvl_tap INTEGER NOT NULL DEFAULT 0, lvl_emax INTEGER NOT NULL DEFAULT 0, lvl_regen INTEGER NOT NULL DEFAULT 0,
+    auto_level INTEGER NOT NULL DEFAULT 0, auto_ads INTEGER NOT NULL DEFAULT 0,
+    auto_ts DOUBLE PRECISION NOT NULL DEFAULT 0, auto_until DOUBLE PRECISION NOT NULL DEFAULT 0,
+    tap_day TEXT, tap_points INTEGER NOT NULL DEFAULT 0, chest_day TEXT,
+    wheel_day TEXT, extra_spins INTEGER NOT NULL DEFAULT 0,
+    last_daily_day TEXT, streak INTEGER NOT NULL DEFAULT 0,
+    last_ad_ts DOUBLE PRECISION NOT NULL DEFAULT 0, invited_by BIGINT,
+    created_at DOUBLE PRECISION NOT NULL
+);
+CREATE TABLE IF NOT EXISTS daily (
+    user_id BIGINT, day TEXT,
+    taps INTEGER NOT NULL DEFAULT 0, spins INTEGER NOT NULL DEFAULT 0,
+    ads INTEGER NOT NULL DEFAULT 0, claimed TEXT NOT NULL DEFAULT '',
+    upgrades INTEGER NOT NULL DEFAULT 0, token_ads INTEGER NOT NULL DEFAULT 0,
+    mem_wins INTEGER NOT NULL DEFAULT 0, quiz_rounds INTEGER NOT NULL DEFAULT 0,
+    quiz_ok INTEGER NOT NULL DEFAULT 0, catch_plays INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, day)
+);
+CREATE TABLE IF NOT EXISTS games (
+    user_id BIGINT, game TEXT, state TEXT NOT NULL, PRIMARY KEY (user_id, game)
+);
+CREATE TABLE IF NOT EXISTS achv (
+    user_id BIGINT, id TEXT, PRIMARY KEY (user_id, id)
+);
+CREATE TABLE IF NOT EXISTS ledger (
+    id BIGSERIAL PRIMARY KEY, user_id BIGINT, delta INTEGER, reason TEXT, ts DOUBLE PRECISION
+);
+CREATE TABLE IF NOT EXISTS partner_done (
+    user_id BIGINT, task_id TEXT, PRIMARY KEY (user_id, task_id)
+);
+CREATE TABLE IF NOT EXISTS orders (
+    id BIGSERIAL PRIMARY KEY, user_id BIGINT, pack_id TEXT, player_id TEXT,
+    cost INTEGER, status TEXT NOT NULL DEFAULT 'pending', ts DOUBLE PRECISION
+);
+"""
+# Eski bazalarga yangi ustunlar qo'shiladi (ma'lumotlar saqlanib qoladi).
+MIGRATIONS = [
+    ("users", "earned", "BIGINT NOT NULL DEFAULT 0"),
+    ("users", "points", "BIGINT NOT NULL DEFAULT 0"),
+    ("users", "lvl_tap", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "lvl_emax", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "lvl_regen", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "auto_level", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "auto_ads", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "auto_ts", "DOUBLE PRECISION NOT NULL DEFAULT 0"),
+    ("users", "auto_until", "DOUBLE PRECISION NOT NULL DEFAULT 0"),
+    ("daily", "upgrades", "INTEGER NOT NULL DEFAULT 0"),
+    ("daily", "token_ads", "INTEGER NOT NULL DEFAULT 0"),
+    ("daily", "mem_wins", "INTEGER NOT NULL DEFAULT 0"),
+    ("daily", "quiz_rounds", "INTEGER NOT NULL DEFAULT 0"),
+    ("daily", "quiz_ok", "INTEGER NOT NULL DEFAULT 0"),
+    ("daily", "catch_plays", "INTEGER NOT NULL DEFAULT 0"),
+]
+INDEXES = [
+    "CREATE INDEX IF NOT EXISTS idx_users_inv ON users(invited_by)",
+    "CREATE INDEX IF NOT EXISTS idx_users_earned ON users(earned)",
+    "CREATE INDEX IF NOT EXISTS idx_ledger_user ON ledger(user_id, id)",
+]
+LOCK = " FOR UPDATE" if USE_PG else ""  # PostgreSQL da qatorni parallel o'zgarishdan qulflaydi
+POOL = None
+
+
+# ---------------------------- DB qatlami ----------------------------
+class DB:
+    """sqlite3 va psycopg uchun bir xil interfeys: SQL da `?` belgisi ishlatiladi."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def execute(self, sql, params=()):
+        return self.conn.execute(sql.replace("?", "%s") if USE_PG else sql, params)
+
+
+def schema_statements():
+    sql = SCHEMA if USE_PG else SCHEMA.replace("BIGSERIAL PRIMARY KEY", "INTEGER PRIMARY KEY AUTOINCREMENT")
+    return [s.strip() for s in sql.split(";") if s.strip()]
+
+
+def init_db():
+    global POOL
+    if USE_PG:
+        POOL = ConnectionPool(
+            DATABASE_URL, min_size=1, max_size=8, open=True,
+            check=ConnectionPool.check_connection,  # Neon uxlab qolgan ulanishlarni tekshiradi
+            kwargs={"row_factory": dict_row, "prepare_threshold": None},
+        )
+        POOL.wait(timeout=60)
+        with POOL.connection() as conn:
+            for st in schema_statements():
+                conn.execute(st)
+            for tbl, col, ddl in MIGRATIONS:
+                conn.execute(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col} {ddl}")
+            for st in INDEXES:
+                conn.execute(st)
+        return
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("PRAGMA journal_mode=WAL")
+    for st in schema_statements():
+        conn.execute(st)
+    for tbl, col, ddl in MIGRATIONS:
+        if col not in [r[1] for r in conn.execute(f"PRAGMA table_info({tbl})")]:
+            conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {ddl}")
+    for st in INDEXES:
+        conn.execute(st)
+    conn.commit()
+    conn.close()
+
+
+@contextmanager
+def tx():
+    """Bitta tranzaksiya: xatoda hammasi bekor qilinadi (balans buzilmaydi)."""
+    if USE_PG:
+        with POOL.connection() as conn:  # muvaffaqiyatda commit, xatoda rollback
+            yield DB(conn)
+        return
+    conn = sqlite3.connect(DB_PATH, timeout=15, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        yield DB(conn)
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
+
+
+def day_str(ts=None):
+    ts = time.time() if ts is None else ts
+    return time.strftime("%Y-%m-%d", time.gmtime(ts + TZ_OFFSET))
+
+
+def lang_of(code):
+    code = (code or "").lower()
+    return "uz" if code.startswith("uz") else "ru" if code.startswith("ru") else "en"
+
+
+def credit(c, uid, delta, reason):
+    c.execute(
+        "UPDATE users SET balance = balance + ?, earned = earned + ? WHERE user_id = ?",
+        (delta, max(delta, 0), uid),
+    )
+    c.execute(
+        "INSERT INTO ledger (user_id, delta, reason, ts) VALUES (?,?,?,?)",
+        (uid, delta, reason, time.time()),
+    )
+
+
+def upgrade_value(key, level):
+    cfg = UPGRADES[key]
+    if key == "tap":
+        return TAP_POWER + level
+    if key == "emax":
+        return ENERGY_MAX + cfg["step"] * level
+    return round(ENERGY_REGEN + cfg["step"] * level, 2)
+
+
+def upgrade_cost(key, level):
+    """`level` darajadan `level+1` ga o'tish narxi (ball)."""
+    cfg = UPGRADES[key]
+    return int(round(cfg["base"] * cfg["mult"] ** level))
+
+
+def stats(u):
+    return {
+        "power": upgrade_value("tap", u["lvl_tap"]),
+        "emax": upgrade_value("emax", u["lvl_emax"]),
+        "regen": upgrade_value("regen", u["lvl_regen"]),
+    }
+
+
+def auto_ads_needed(next_level):
+    return 1 + (next_level - 1) // AUTO_ADS_STEP
+
+
+def settle_auto(c, u):
+    """Avtokliker yig'gan ballni hisoblab qo'shadi (server vaqti bilan).
+    Faqat ishga tushirilgan oynada (auto_until gacha) ball yig'iladi."""
+    lvl = u["auto_level"]
+    if lvl <= 0:
+        return u
+    end = min(time.time(), u["auto_until"])
+    if end - u["auto_ts"] < AUTO_INTERVAL:
+        return u
+    ticks = int((end - u["auto_ts"]) // AUTO_INTERVAL)
+    c.execute("UPDATE users SET points = points + ?, auto_ts = ? WHERE user_id = ?",
+              (ticks * lvl, u["auto_ts"] + ticks * AUTO_INTERVAL, u["user_id"]))
+    return c.execute("SELECT * FROM users WHERE user_id = ?" + LOCK, (u["user_id"],)).fetchone()
+
+
+def get_user(c, uid, settle=True):
+    u = c.execute("SELECT * FROM users WHERE user_id = ?" + LOCK, (uid,)).fetchone()
+    if not u:
+        raise HTTPException(404, "no_user")
+    return settle_auto(c, u) if settle else u
+
+
+def quest_progress(q, d, u, day):
+    if q["field"] == "login":
+        return 1 if u["last_daily_day"] == day else 0
+    return d[q["field"]]
+
+
+def ach_progress(c, a, u, streak_now):
+    k = a["type"]
+    if k == "auto":
+        return u["auto_level"]
+    if k == "power":
+        return u["lvl_tap"]
+    if k == "streak":
+        return streak_now
+    return c.execute("SELECT COUNT(*) AS n FROM users WHERE invited_by = ?", (u["user_id"],)).fetchone()["n"]
+
+
+def get_daily(c, uid, day):
+    c.execute("INSERT INTO daily (user_id, day) VALUES (?,?) ON CONFLICT DO NOTHING", (uid, day))
+    return c.execute(
+        "SELECT * FROM daily WHERE user_id = ? AND day = ?" + LOCK, (uid, day)).fetchone()
+
+
+def register(c, uid, username, first_name, language_code, inviter=None):
+    """Yangi foydalanuvchi yaratadi. (yangimi, taklif_qilgan_id) qaytaradi."""
+    valid = bool(
+        inviter
+        and inviter != uid
+        and c.execute("SELECT 1 FROM users WHERE user_id = ?", (inviter,)).fetchone()
+    )
+    now = time.time()
+    cur = c.execute(
+        "INSERT INTO users (user_id, username, first_name, lang, energy, energy_ts,"
+        " created_at, invited_by) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+        (uid, username, first_name, lang_of(language_code), ENERGY_MAX, now, now,
+         inviter if valid else None),
+    )
+    if cur.rowcount != 1:
+        return False, None
+    credit(c, uid, WELCOME_BONUS, "welcome")
+    if valid:
+        credit(c, inviter, REFERRAL_BONUS, "referral")
+    return True, (inviter if valid else None)
+
+
+def parse_ref(arg):
+    if arg and arg.startswith("ref_") and arg[4:].isdigit():
+        return int(arg[4:])
+    return None
+
+
+def pack_label(pid):
+    p = PACK_BY_ID.get(pid)
+    if not p:
+        return pid
+    return f"{p['game']} {p['title']}" + (" 💎" if p.get("unit") == "gem" else "")
+
+
+def league_of(earned):
+    idx = max(i for i, th in enumerate(LEAGUES) if earned >= th)
+    nxt = LEAGUES[idx + 1] if idx + 1 < len(LEAGUES) else None
+    return {"idx": idx, "from": LEAGUES[idx], "next": nxt}
+
+
+# ------------------------------ Holat (state) ------------------------------
+def build_state(c, uid):
+    u = get_user(c, uid)
+    now = time.time()
+    day = day_str()
+    yday = day_str(now - 86400)
+    d = get_daily(c, uid, day)
+
+    st = stats(u)
+    energy = min(st["emax"], u["energy"] + (now - u["energy_ts"]) * st["regen"])
+    tap_points = u["tap_points"] if u["tap_day"] == day else 0
+
+    can_daily = u["last_daily_day"] != day
+    streak_now = u["streak"] if u["last_daily_day"] in (day, yday) else 0
+    next_amount = DAILY_BONUS[streak_now % len(DAILY_BONUS)] if can_daily else None
+
+    claimed = d["claimed"].split(",")
+    quests = [
+        {"id": q["id"], "type": q["type"], "goal": q["goal"], "reward": q["reward"],
+         "progress": min(quest_progress(q, d, u, day), q["goal"]), "claimed": q["id"] in claimed}
+        for q in QUESTS
+    ]
+    achv_done = {r["id"] for r in c.execute("SELECT id FROM achv WHERE user_id = ?", (uid,)).fetchall()}
+    achievements = [
+        {"id": a["id"], "type": a["type"], "goal": a["goal"], "reward": a["reward"],
+         "progress": min(ach_progress(c, a, u, streak_now), a["goal"]), "claimed": a["id"] in achv_done}
+        for a in ACHIEVEMENTS
+    ]
+    upgrades = []
+    for key, cfg in UPGRADES.items():
+        lvl = u[cfg["field"]]
+        maxed = lvl >= cfg["max"]
+        upgrades.append({
+            "id": key, "level": lvl, "max": cfg["max"],
+            "cost": None if maxed else upgrade_cost(key, lvl),
+            "now": upgrade_value(key, lvl), "next": None if maxed else upgrade_value(key, lvl + 1),
+        })
+    alvl = u["auto_level"]
+    active = alvl > 0 and u["auto_until"] > now
+    auto = {
+        "level": alvl, "max": AUTO_MAX, "per_tick": alvl, "interval": AUTO_INTERVAL,
+        "active": active,
+        "left": int(u["auto_until"] - now) if active else 0,
+        "next_in": (AUTO_INTERVAL - ((now - u["auto_ts"]) % AUTO_INTERVAL)) if active else None,
+        "ads_have": u["auto_ads"],
+        "ads_need": auto_ads_needed(alvl + 1) if alvl < AUTO_MAX else None,
+        "run_seconds": AUTO_RUN_SECONDS,
+    }
+    done = {r["task_id"] for r in c.execute(
+        "SELECT task_id FROM partner_done WHERE user_id = ?", (uid,)).fetchall()}
+    partners = [
+        {"id": p["id"], "title": p["title"], "url": p["url"], "reward": p["reward"],
+         "done": p["id"] in done}
+        for p in PARTNER_TASKS
+    ]
+    return {
+        "uid": uid,
+        "bot": BOT_USERNAME,
+        "balance": u["balance"],
+        "earned": u["earned"],
+        "league": league_of(u["earned"]),
+        "lang": u["lang"],
+        "points": u["points"],
+        "energy": energy,
+        "energy_max": st["emax"],
+        "energy_regen": st["regen"],
+        "tap_power": st["power"],
+        "upgrades": upgrades,
+        "auto": auto,
+        "tap_points": tap_points,
+        "tap_goal": TAP_GOAL,
+        "chest_reward": CHEST_REWARD,
+        "chest_claimed": u["chest_day"] == day,
+        "wheel_slices": WHEEL_SLICES,
+        "free_spin": u["wheel_day"] != day,
+        "extra_spins": u["extra_spins"],
+        "daily": {"can_claim": can_daily, "streak": streak_now, "amounts": DAILY_BONUS,
+                  "next": next_amount},
+        "ad": {"reward": AD_REWARD, "left": max(0, AD_DAILY_CAP - d["token_ads"]),
+               "left_total": max(0, AD_TOTAL_CAP - d["ads"]),
+               "cooldown": max(0, int(AD_COOLDOWN - (now - u["last_ad_ts"]))),
+               "block_id": AD_BLOCK_ID},
+        "games": {
+            "memory": {"left": max(0, MEMORY_DAILY - d["mem_wins"]), "max": MEMORY_DAILY},
+            "quiz": {"left": max(0, QUIZ_DAILY - d["quiz_rounds"]), "max": QUIZ_DAILY},
+            "catch": {"left": max(0, CATCH_DAILY - d["catch_plays"]), "max": CATCH_DAILY,
+                      "seconds": CATCH_SECONDS},
+        },
+        "quests": quests,
+        "achievements": achievements,
+        "partners": partners,
+        "packs": PACKS,
+        "referral_bonus": REFERRAL_BONUS,
+    }
+
+
+# ------------------------------ Avtorizatsiya ------------------------------
+def auth(x_init_data: str = Header(default="")):
+    """Telegram initData imzosini tekshiradi. Mijozga ishonib bo'lmaydi, shuning uchun
+    foydalanuvchi shaxsi faqat shu yerdan olinadi."""
+    data = dict(parse_qsl(x_init_data, keep_blank_values=True))
+    got_hash = data.pop("hash", None)
+    if not got_hash:
+        raise HTTPException(401, "unauthorized")
+    check = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
+    secret = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+    calc = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(calc, got_hash):
+        raise HTTPException(401, "unauthorized")
+    try:
+        if time.time() - int(data.get("auth_date", "0")) > 86400:
+            raise HTTPException(401, "unauthorized")
+        user = json.loads(data["user"])
+        uid = int(user["id"])
+    except (KeyError, ValueError, TypeError):
+        raise HTTPException(401, "unauthorized")
+    with tx() as c:
+        if not c.execute("SELECT 1 FROM users WHERE user_id = ?", (uid,)).fetchone():
+            register(c, uid, user.get("username"), user.get("first_name"),
+                     user.get("language_code"), parse_ref(data.get("start_param")))
+    user["id"] = uid
+    return user
+
+
+# --------------------------------- API ---------------------------------
+@asynccontextmanager
+async def lifespan(app):
+    global BOT_USERNAME
+    init_db()
+    BOT_USERNAME = (await bot.get_me()).username or ""
+    if WEBAPP_URL:
+        with suppress(Exception):
+            await bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(text="Play", web_app=WebAppInfo(url=WEBAPP_URL)))
+    task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
+    yield
+    task.cancel()
+    with suppress(asyncio.CancelledError, Exception):
+        await task
+    await bot.session.close()
+    if POOL is not None:
+        POOL.close()
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+class IdIn(BaseModel):
+    id: str
+
+
+class TapIn(BaseModel):
+    count: int
+
+
+class AdIn(BaseModel):
+    purpose: str = "tokens"
+
+
+class RedeemIn(BaseModel):
+    pack_id: str
+    player_id: str
+
+
+class LangIn(BaseModel):
+    lang: str
+
+
+class FlipIn(BaseModel):
+    index: int
+
+
+class AnswerIn(BaseModel):
+    n: int
+    value: int
+
+
+class ScoreIn(BaseModel):
+    score: int
+
+
+@app.get("/")
+def index():
+    return FileResponse(os.path.join(BASE, "index.html"), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/api/me")
+def me(user=Depends(auth)):
+    with tx() as c:
+        return build_state(c, user["id"])
+
+
+@app.post("/api/lang")
+def set_lang(body: LangIn, user=Depends(auth)):
+    if body.lang not in LANGS:
+        raise HTTPException(400, "generic")
+    with tx() as c:
+        c.execute("UPDATE users SET lang = ? WHERE user_id = ?", (body.lang, user["id"]))
+        return build_state(c, user["id"])
+
+
+@app.post("/api/tap")
+def tap(body: TapIn, user=Depends(auth)):
+    if not 1 <= body.count <= 100:
+        raise HTTPException(400, "generic")
+    uid = user["id"]
+    with tx() as c:
+        u = get_user(c, uid)
+        now = time.time()
+        day = day_str()
+        sts = stats(u)
+        energy = min(sts["emax"], u["energy"] + (now - u["energy_ts"]) * sts["regen"])
+        n = min(body.count, int(energy))
+        gain = n * sts["power"]
+        points = (u["tap_points"] if u["tap_day"] == day else 0) + gain
+        c.execute(
+            "UPDATE users SET energy = ?, energy_ts = ?, tap_day = ?, tap_points = ?, points = points + ?"
+            " WHERE user_id = ?",
+            (energy - n, now, day, points, gain, uid),
+        )
+        if n:
+            get_daily(c, uid, day)
+            c.execute("UPDATE daily SET taps = taps + ? WHERE user_id = ? AND day = ?", (n, uid, day))
+        return build_state(c, uid)
+
+
+@app.post("/api/chest")
+def chest(user=Depends(auth)):
+    uid = user["id"]
+    with tx() as c:
+        u = get_user(c, uid)
+        day = day_str()
+        if u["chest_day"] == day:
+            raise HTTPException(400, "already")
+        if (u["tap_points"] if u["tap_day"] == day else 0) < TAP_GOAL:
+            raise HTTPException(400, "not_ready")
+        c.execute("UPDATE users SET chest_day = ? WHERE user_id = ?", (day, uid))
+        credit(c, uid, CHEST_REWARD, "chest")
+        return build_state(c, uid)
+
+
+@app.post("/api/wheel/spin")
+def wheel_spin(user=Depends(auth)):
+    uid = user["id"]
+    with tx() as c:
+        u = get_user(c, uid)
+        day = day_str()
+        if u["wheel_day"] != day:
+            c.execute("UPDATE users SET wheel_day = ? WHERE user_id = ?", (day, uid))
+        elif u["extra_spins"] > 0:
+            c.execute("UPDATE users SET extra_spins = extra_spins - 1 WHERE user_id = ?", (uid,))
+        else:
+            raise HTTPException(400, "no_spin")
+        idx = rng.choices(range(len(WHEEL_SLICES)), weights=WHEEL_WEIGHTS)[0]
+        prize = WHEEL_SLICES[idx]
+        if prize:
+            credit(c, uid, prize, "wheel")
+        get_daily(c, uid, day)
+        c.execute("UPDATE daily SET spins = spins + 1 WHERE user_id = ? AND day = ?", (uid, day))
+        st = build_state(c, uid)
+        st["spin_result"] = {"index": idx, "prize": prize}
+        return st
+
+
+@app.post("/api/daily")
+def daily_claim(user=Depends(auth)):
+    uid = user["id"]
+    with tx() as c:
+        u = get_user(c, uid)
+        day = day_str()
+        yday = day_str(time.time() - 86400)
+        if u["last_daily_day"] == day:
+            raise HTTPException(400, "already")
+        streak = (u["streak"] if u["last_daily_day"] == yday else 0) + 1
+        amount = DAILY_BONUS[(streak - 1) % len(DAILY_BONUS)]
+        c.execute("UPDATE users SET last_daily_day = ?, streak = ? WHERE user_id = ?",
+                  (day, streak, uid))
+        credit(c, uid, amount, "daily")
+        return build_state(c, uid)
+
+
+@app.post("/api/ad/reward")
+def ad_reward(body: AdIn, user=Depends(auth)):
+    """DIQQAT: hozir mijoz "reklama ko'rdim" deganiga ishonadi (kuniga limit va pauza bilan).
+    Haqiqiy ishga tushirishdan oldin reklama tarmog'ining server-to-server (callback)
+    tasdig'ini ulang, aks holda foydalanuvchilar soxta so'rov yuborishi mumkin."""
+    if body.purpose not in ("tokens", "spin", "auto", "autorun"):
+        raise HTTPException(400, "generic")
+    uid = user["id"]
+    with tx() as c:
+        u = get_user(c, uid)
+        now = time.time()
+        day = day_str()
+        d = get_daily(c, uid, day)
+        if d["ads"] >= AD_TOTAL_CAP:
+            raise HTTPException(400, "cap")
+        if body.purpose == "tokens" and d["token_ads"] >= AD_DAILY_CAP:
+            raise HTTPException(400, "cap")
+        if body.purpose == "auto" and u["auto_level"] >= AUTO_MAX:
+            raise HTTPException(400, "max_level")
+        if body.purpose == "autorun" and u["auto_level"] < 1:
+            raise HTTPException(400, "no_auto")
+        if now - u["last_ad_ts"] < AD_COOLDOWN:
+            raise HTTPException(400, "cooldown")
+        c.execute("UPDATE users SET last_ad_ts = ? WHERE user_id = ?", (now, uid))
+        c.execute("UPDATE daily SET ads = ads + 1 WHERE user_id = ? AND day = ?", (uid, day))
+        if body.purpose == "tokens":
+            c.execute("UPDATE daily SET token_ads = token_ads + 1 WHERE user_id = ? AND day = ?", (uid, day))
+            credit(c, uid, AD_REWARD, "ad")
+        elif body.purpose == "spin":
+            c.execute("UPDATE users SET extra_spins = extra_spins + 1 WHERE user_id = ?", (uid,))
+        elif body.purpose == "autorun":
+            # to'xtab qolgan bo'lsa hisoblagich hozirdan boshlanadi; ishlab turgan bo'lsa 15 daqiqaga to'ldiriladi
+            start = now if u["auto_until"] <= now else u["auto_ts"]
+            c.execute("UPDATE users SET auto_ts = ?, auto_until = ? WHERE user_id = ?",
+                      (start, now + AUTO_RUN_SECONDS, uid))
+        else:
+            have = u["auto_ads"] + 1
+            if have >= auto_ads_needed(u["auto_level"] + 1):
+                # daraja oshdi; 1-daraja ochilganda avtokliker o'zi 15 daqiqaga yoqiladi
+                c.execute(
+                    "UPDATE users SET auto_level = auto_level + 1, auto_ads = 0,"
+                    " auto_ts = CASE WHEN auto_level = 0 THEN ? ELSE auto_ts END,"
+                    " auto_until = CASE WHEN auto_level = 0 THEN ? ELSE auto_until END WHERE user_id = ?",
+                    (now, now + AUTO_RUN_SECONDS, uid))
+            else:
+                c.execute("UPDATE users SET auto_ads = ? WHERE user_id = ?", (have, uid))
+        return build_state(c, uid)
+
+
+@app.post("/api/upgrade")
+def upgrade(body: IdIn, user=Depends(auth)):
+    cfg = UPGRADES.get(body.id)
+    if not cfg:
+        raise HTTPException(404, "generic")
+    uid = user["id"]
+    with tx() as c:
+        u = get_user(c, uid)
+        lvl = u[cfg["field"]]
+        if lvl >= cfg["max"]:
+            raise HTTPException(400, "max_level")
+        cost = upgrade_cost(body.id, lvl)
+        if u["points"] < cost:
+            raise HTTPException(400, "not_enough_points")
+        # energiyani ESKI ko'rsatkichlar bilan hisoblab saqlaymiz, keyin darajani oshiramiz
+        sts = stats(u)
+        now = time.time()
+        energy = min(sts["emax"], u["energy"] + (now - u["energy_ts"]) * sts["regen"])
+        f = cfg["field"]  # faqat UPGRADES dagi doimiy nom, foydalanuvchi kiritmaydi
+        c.execute(f"UPDATE users SET points = points - ?, {f} = {f} + 1, energy = ?, energy_ts = ?"
+                  " WHERE user_id = ?", (cost, energy, now, uid))
+        day = day_str()
+        get_daily(c, uid, day)
+        c.execute("UPDATE daily SET upgrades = upgrades + 1 WHERE user_id = ? AND day = ?", (uid, day))
+        return build_state(c, uid)
+
+
+@app.post("/api/quest/claim")
+def quest_claim(body: IdIn, user=Depends(auth)):
+    q = QUEST_BY_ID.get(body.id)
+    a = None if q else ACH_BY_ID.get(body.id)
+    if not q and not a:
+        raise HTTPException(404, "generic")
+    uid = user["id"]
+    with tx() as c:
+        u = get_user(c, uid)
+        day = day_str()
+        if q:
+            d = get_daily(c, uid, day)
+            if q["id"] in d["claimed"].split(","):
+                raise HTTPException(400, "already")
+            if quest_progress(q, d, u, day) < q["goal"]:
+                raise HTTPException(400, "not_ready")
+            c.execute("UPDATE daily SET claimed = claimed || ? WHERE user_id = ? AND day = ?",
+                      (q["id"] + ",", uid, day))
+            credit(c, uid, q["reward"], "quest:" + q["id"])
+        else:
+            yday = day_str(time.time() - 86400)
+            streak_now = u["streak"] if u["last_daily_day"] in (day, yday) else 0
+            if ach_progress(c, a, u, streak_now) < a["goal"]:
+                raise HTTPException(400, "not_ready")
+            cur = c.execute("INSERT INTO achv (user_id, id) VALUES (?,?) ON CONFLICT DO NOTHING",
+                            (uid, a["id"]))
+            if not cur.rowcount:
+                raise HTTPException(400, "already")
+            credit(c, uid, a["reward"], "achv:" + a["id"])
+        return build_state(c, uid)
+
+
+@app.post("/api/partner/check")
+async def partner_check(body: IdIn, user=Depends(auth)):
+    t = next((x for x in PARTNER_TASKS if x["id"] == body.id), None)
+    if not t:
+        raise HTTPException(404, "generic")
+    uid = user["id"]
+    with tx() as c:
+        if c.execute("SELECT 1 FROM partner_done WHERE user_id = ? AND task_id = ?",
+                     (uid, t["id"])).fetchone():
+            raise HTTPException(400, "already")
+    try:
+        m = await bot.get_chat_member(t["chat"], uid)
+        ok = m.status in ("member", "administrator", "creator")
+    except Exception:
+        log.exception("get_chat_member xato (bot kanalda adminmi?)")
+        ok = False
+    if not ok:
+        raise HTTPException(400, "not_subscribed")
+    with tx() as c:
+        cur = c.execute(
+            "INSERT INTO partner_done (user_id, task_id) VALUES (?,?) ON CONFLICT DO NOTHING",
+            (uid, t["id"]))
+        if cur.rowcount:
+            credit(c, uid, t["reward"], "partner:" + t["id"])
+        return build_state(c, uid)
+
+
+@app.post("/api/redeem")
+async def redeem(body: RedeemIn, user=Depends(auth)):
+    pack = PACK_BY_ID.get(body.pack_id)
+    if not pack:
+        raise HTTPException(404, "generic")
+    pid = body.player_id.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_\-]{4,24}", pid):
+        raise HTTPException(400, "bad_player_id")
+    uid = user["id"]
+    with tx() as c:
+        if get_user(c, uid)["balance"] < pack["cost"]:
+            raise HTTPException(400, "not_enough")
+        credit(c, uid, -pack["cost"], "order:" + pack["id"])
+        oid = c.execute(
+            "INSERT INTO orders (user_id, pack_id, player_id, cost, ts) VALUES (?,?,?,?,?) RETURNING id",
+            (uid, pack["id"], pid, pack["cost"], time.time()),
+        ).fetchone()["id"]
+        st = build_state(c, uid)
+    text = (f"🧾 Yangi buyurtma #{oid}\nFoydalanuvchi: {uid} @{user.get('username') or '-'}\n"
+            f"{pack_label(pack['id'])}\nPlayer ID: {pid}\n\nBajarilgach: /done {oid}")
+    for admin in ADMIN_IDS:
+        with suppress(Exception):
+            await bot.send_message(admin, text)
+    return st
+
+
+@app.get("/api/friends")
+def friends(user=Depends(auth)):
+    uid = user["id"]
+    with tx() as c:
+        mine = c.execute("SELECT COUNT(*) AS n FROM users WHERE invited_by = ?", (uid,)).fetchone()["n"]
+        rank = c.execute(
+            "SELECT COUNT(*) AS r FROM (SELECT COUNT(*) AS n FROM users "
+            "WHERE invited_by IS NOT NULL GROUP BY invited_by) t WHERE n > ?", (mine,)).fetchone()["r"] + 1
+        top = c.execute(
+            "SELECT u.first_name AS name, COUNT(f.user_id) AS n FROM users f "
+            "JOIN users u ON u.user_id = f.invited_by GROUP BY u.user_id "
+            "ORDER BY n DESC LIMIT 10").fetchall()
+    return {
+        "link": f"https://t.me/{BOT_USERNAME}?start=ref_{uid}",
+        "count": mine,
+        "rank": rank if mine else None,
+        "top": [{"name": r["name"] or "?", "n": r["n"]} for r in top],
+    }
+
+
+@app.get("/api/top")
+def top_players(user=Depends(auth)):
+    """Eng ko'p token topganlar (jami topilgan, sarflangani kamaytirmaydi)."""
+    uid = user["id"]
+    with tx() as c:
+        rows = c.execute(
+            "SELECT user_id, first_name, earned FROM users WHERE earned > 0 "
+            "ORDER BY earned DESC, user_id LIMIT 20").fetchall()
+        mine = c.execute("SELECT earned FROM users WHERE user_id = ?", (uid,)).fetchone()["earned"]
+        rank = c.execute("SELECT COUNT(*) AS r FROM users WHERE earned > ?", (mine,)).fetchone()["r"] + 1
+    return {
+        "top": [{"name": r["first_name"] or "?", "earned": r["earned"], "me": r["user_id"] == uid}
+                for r in rows],
+        "me": {"rank": rank, "earned": mine},
+    }
+
+
+@app.get("/api/history")
+def history(user=Depends(auth)):
+    uid = user["id"]
+    with tx() as c:
+        ledger = c.execute(
+            "SELECT delta, reason, ts FROM ledger WHERE user_id = ? ORDER BY id DESC LIMIT 30",
+            (uid,)).fetchall()
+        orders = c.execute(
+            "SELECT id, pack_id, status FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 20",
+            (uid,)).fetchall()
+    return {
+        "ledger": [dict(r) for r in ledger],
+        "orders": [{"id": o["id"], "pack": pack_label(o["pack_id"]), "status": o["status"]}
+                   for o in orders],
+    }
+
+
+# ------------------------------ Yangi o'yinlar ------------------------------
+def save_game(c, uid, game, state):
+    c.execute(
+        "INSERT INTO games (user_id, game, state) VALUES (?,?,?) "
+        "ON CONFLICT (user_id, game) DO UPDATE SET state = excluded.state",
+        (uid, game, json.dumps(state)))
+
+
+def load_game(c, uid, game):
+    row = c.execute("SELECT state FROM games WHERE user_id = ? AND game = ?", (uid, game)).fetchone()
+    if not row:
+        raise HTTPException(400, "no_game")
+    return json.loads(row["state"])
+
+
+def drop_game(c, uid, game):
+    c.execute("DELETE FROM games WHERE user_id = ? AND game = ?", (uid, game))
+
+
+@app.post("/api/memory/start")
+def memory_start(user=Depends(auth)):
+    uid = user["id"]
+    cards = list(range(MEMORY_PAIRS)) * 2
+    rng.shuffle(cards)
+    with tx() as c:
+        get_user(c, uid)  # qatorni qulflaydi
+        save_game(c, uid, "memory", {"cards": cards, "found": [], "first": None, "moves": 0})
+    return {"size": len(cards)}
+
+
+@app.post("/api/memory/flip")
+def memory_flip(body: FlipIn, user=Depends(auth)):
+    uid = user["id"]
+    with tx() as c:
+        get_user(c, uid)
+        g = load_game(c, uid, "memory")
+        i = body.index
+        if not 0 <= i < len(g["cards"]) or i in g["found"] or i == g["first"]:
+            raise HTTPException(400, "generic")
+        res = {"index": i, "value": g["cards"][i], "match": None, "done": False}
+        if g["first"] is None:
+            g["first"] = i
+        else:
+            g["moves"] += 1
+            res["match"] = g["cards"][g["first"]] == g["cards"][i]
+            if res["match"]:
+                g["found"] += [g["first"], i]
+            g["first"] = None
+        res["moves"] = g["moves"]
+        if len(g["found"]) == len(g["cards"]):
+            day = day_str()
+            d = get_daily(c, uid, day)
+            reward = 0
+            if d["mem_wins"] < MEMORY_DAILY:
+                reward = next(r for lim, r in MEMORY_REWARDS if lim is None or g["moves"] <= lim)
+                credit(c, uid, reward, "memory")
+            c.execute("UPDATE daily SET mem_wins = mem_wins + 1 WHERE user_id = ? AND day = ?", (uid, day))
+            drop_game(c, uid, "memory")
+            res.update(done=True, reward=reward, state=build_state(c, uid))
+        else:
+            save_game(c, uid, "memory", g)
+        return res
+
+
+def make_question():
+    op = rng.choice(["+", "-", "×"])
+    if op == "×":
+        a, b = rng.randint(3, 12), rng.randint(3, 12)
+        ans = a * b
+    else:
+        a, b = rng.randint(12, 99), rng.randint(3, 49)
+        if op == "-" and b > a:
+            a, b = b, a
+        ans = a + b if op == "+" else a - b
+    options = {ans}
+    while len(options) < 4:
+        wrong = ans + rng.choice([-10, -3, -2, -1, 1, 2, 3, 10])
+        if wrong >= 0:
+            options.add(wrong)
+    options = list(options)
+    rng.shuffle(options)
+    return {"text": f"{a} {op} {b}", "options": options, "answer": ans}
+
+
+def public_question(g):
+    return {"n": g["n"] + 1, "total": QUIZ_QUESTIONS, "text": g["q"]["text"], "options": g["q"]["options"]}
+
+
+@app.post("/api/quiz/start")
+def quiz_start(user=Depends(auth)):
+    uid = user["id"]
+    g = {"n": 0, "ok": 0, "start": time.time(), "q": make_question()}
+    with tx() as c:
+        get_user(c, uid)
+        save_game(c, uid, "quiz", g)
+    return {"seconds": QUIZ_SECONDS, "question": public_question(g)}
+
+
+@app.post("/api/quiz/answer")
+def quiz_answer(body: AnswerIn, user=Depends(auth)):
+    uid = user["id"]
+    with tx() as c:
+        get_user(c, uid)
+        g = load_game(c, uid, "quiz")
+        if body.n != g["n"] + 1:  # takroriy bosish yoki eski so'rov
+            raise HTTPException(400, "generic")
+        late = time.time() - g["start"] > QUIZ_SECONDS + 3  # tarmoq kechikishi uchun zaxira
+        right = g["q"]["answer"]
+        correct = not late and body.value == right
+        day = day_str()
+        d = get_daily(c, uid, day)
+        if correct:
+            g["ok"] += 1
+            c.execute("UPDATE daily SET quiz_ok = quiz_ok + 1 WHERE user_id = ? AND day = ?", (uid, day))
+        g["n"] += 1
+        res = {"correct": correct, "right": right, "score": g["ok"], "done": late or g["n"] >= QUIZ_QUESTIONS}
+        if not res["done"]:
+            g["q"] = make_question()
+            save_game(c, uid, "quiz", g)
+            res["question"] = public_question(g)
+            return res
+        reward = 0
+        if g["ok"] >= QUIZ_MIN_CORRECT and d["quiz_rounds"] < QUIZ_DAILY:
+            reward = g["ok"] * QUIZ_TOKEN_PER_CORRECT
+            credit(c, uid, reward, "quiz")
+            c.execute("UPDATE daily SET quiz_rounds = quiz_rounds + 1 WHERE user_id = ? AND day = ?", (uid, day))
+        drop_game(c, uid, "quiz")
+        res.update(reward=reward, state=build_state(c, uid))
+        return res
+
+
+@app.post("/api/catch/start")
+def catch_start(user=Depends(auth)):
+    uid = user["id"]
+    with tx() as c:
+        get_user(c, uid)
+        if get_daily(c, uid, day_str())["catch_plays"] >= CATCH_DAILY:
+            raise HTTPException(400, "game_cap")
+        save_game(c, uid, "catch", {"start": time.time()})
+    return {"seconds": CATCH_SECONDS}
+
+
+@app.post("/api/catch/finish")
+def catch_finish(body: ScoreIn, user=Depends(auth)):
+    uid = user["id"]
+    with tx() as c:
+        get_user(c, uid)
+        g = load_game(c, uid, "catch")
+        if time.time() - g["start"] < CATCH_SECONDS - 2:
+            raise HTTPException(400, "not_ready")
+        day = day_str()
+        if get_daily(c, uid, day)["catch_plays"] >= CATCH_DAILY:
+            raise HTTPException(400, "game_cap")
+        gain = max(0, min(body.score, CATCH_MAX_SCORE)) * CATCH_POINTS
+        c.execute("UPDATE users SET points = points + ? WHERE user_id = ?", (gain, uid))
+        c.execute("UPDATE daily SET catch_plays = catch_plays + 1 WHERE user_id = ? AND day = ?", (uid, day))
+        drop_game(c, uid, "catch")
+        return {"points": gain, "state": build_state(c, uid)}
+
+
+# --------------------------------- Bot ---------------------------------
+WELCOME = {
+    "en": "Welcome! Earn tokens by playing, spinning the wheel and watching ads, then exchange them for game top-ups. Tap the button below to start.",
+    "ru": "Добро пожаловать! Зарабатывай токены в играх, на колесе фортуны и за рекламу, а потом обменивай их на игровую валюту. Нажми кнопку ниже.",
+    "uz": "Xush kelibsiz! O'yin o'ynab, g'ildirak aylantirib va reklama ko'rib token yig'ing, so'ng ularni o'yin valyutasiga almashtiring. Boshlash uchun pastdagi tugmani bosing.",
+}
+
+
+def webapp_kb():
+    if not WEBAPP_URL:
+        return None
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="🎮 Play / Играть / O'ynash", web_app=WebAppInfo(url=WEBAPP_URL))
+    ]])
+
+
+@dp.message(CommandStart())
+async def cmd_start(message: Message, command: CommandObject):
+    u = message.from_user
+    with tx() as c:
+        _, inviter = register(c, u.id, u.username, u.first_name, u.language_code,
+                              parse_ref(command.args))
+    if inviter:
+        with suppress(Exception):
+            await bot.send_message(inviter, f"👥 +{REFERRAL_BONUS}")
+    await message.answer(WELCOME[lang_of(u.language_code)], reply_markup=webapp_kb())
+
+
+@dp.message(Command("orders"))
+async def cmd_orders(message: Message):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    with tx() as c:
+        rows = c.execute(
+            "SELECT id, user_id, pack_id, player_id FROM orders WHERE status = 'pending' "
+            "ORDER BY id LIMIT 30").fetchall()
+    if not rows:
+        await message.answer("Kutilayotgan buyurtma yo'q.")
+        return
+    await message.answer("\n".join(
+        f"#{r['id']} · {pack_label(r['pack_id'])} · ID: {r['player_id']} · user {r['user_id']}"
+        for r in rows) + "\n\nBajarilgach: /done <raqam>")
+
+
+@dp.message(Command("done"))
+async def cmd_done(message: Message, command: CommandObject):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    if not (command.args and command.args.strip().isdigit()):
+        await message.answer("Foydalanish: /done 12")
+        return
+    oid = int(command.args.strip())
+    with tx() as c:
+        row = c.execute("SELECT user_id, pack_id FROM orders WHERE id = ? AND status = 'pending'",
+                        (oid,)).fetchone()
+        if row:
+            c.execute("UPDATE orders SET status = 'done' WHERE id = ?", (oid,))
+    if not row:
+        await message.answer("Bunday kutilayotgan buyurtma topilmadi.")
+        return
+    await message.answer(f"✅ #{oid} bajarildi deb belgilandi.")
+    with suppress(Exception):
+        await bot.send_message(row["user_id"], f"✅ {pack_label(row['pack_id'])}: done!")

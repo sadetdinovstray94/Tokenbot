@@ -1,0 +1,6 @@
+aiogram>=3.7,<4
+fastapi>=0.110,<1
+uvicorn[standard]>=0.29,<1
+pydantic>=2
+psycopg[binary]>=3.2,<4
+psycopg-pool>=3.2,<4
