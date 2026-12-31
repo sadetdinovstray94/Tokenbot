@@ -50,16 +50,14 @@ if USE_PG:
     from psycopg_pool import ConnectionPool
 
 # ===================== IQTISODIYOT SOZLAMALARI =====================
-# HISOB: 1000 reklama ko'rishi = $1 (taxmin) -> 1 reklama $0.001. 100 gem ~ $1 = 5000 token ->
-# 1 token = $0.0002, ya'ni 1 reklama daromadi = 5 token. Haqiqiy CPM ni AdsGram kabinetidan tekshiring.
 # Hammasi shartli (placeholder). Haqiqiy reklama daromadingizga qarab o'zgartiring:
 # foydalanuvchiga berilgan token qiymati DOIM reklama daromadidan kam bo'lsin.
-WELCOME_BONUS = 5
-REFERRAL_BONUS = 10
-AD_REWARD = 2          # 1 ta reklama ko'rgani uchun token
-AD_COOLDOWN = 45        # reklamalar orasidagi minimal soniya
-AD_DAILY_CAP = 10       # kuniga TOKEN beradigan reklamalar (pul chiqimi shunga bog'liq)
-AD_TOTAL_CAP = 30       # kuniga barcha reklamalar (token + g'ildirak + avtokliker)
+WELCOME_BONUS = 20
+REFERRAL_BONUS = 100
+AD_REWARD = 10          # 1 ta reklama ko'rgani uchun token
+AD_COOLDOWN = 30        # reklamalar orasidagi minimal soniya
+AD_DAILY_CAP = 20       # kuniga TOKEN beradigan reklamalar (pul chiqimi shunga bog'liq)
+AD_TOTAL_CAP = 60       # kuniga barcha reklamalar (token + g'ildirak + avtokliker)
 # --- Tapalka ---
 ENERGY_MAX = 150        # boshlang'ich energiya sig'imi
 ENERGY_REGEN = 0.3      # soniyasiga energiya (0.3 = to'liq to'lishi ~8 daqiqa)
@@ -73,63 +71,57 @@ UPGRADES = {
 # Avtokliker: har AUTO_INTERVAL soniyada (daraja) ball. Darajasi REKLAMA ko'rib oshadi.
 AUTO_MAX = 30
 AUTO_INTERVAL = 10
-AUTO_ADS_STEP = 10       # 1-5 daraja: 1 reklama, 6-10: 2 reklama, 11-15: 3 ... 26-30: 6 reklama
-AUTO_RUN_SECONDS = 30 * 60  # avtokliker har yoqilganda 15 daqiqa ishlaydi, keyin 1 reklama bilan qayta yoqiladi
+AUTO_ADS_STEP = 5       # 1-5 daraja: 1 reklama, 6-10: 2 reklama, 11-15: 3 ... 26-30: 6 reklama
+AUTO_RUN_SECONDS = 15 * 60  # avtokliker har yoqilganda 15 daqiqa ishlaydi, keyin 1 reklama bilan qayta yoqiladi
 TAP_GOAL = 1500         # kunlik sandiq uchun kerakli ochko
-CHEST_REWARD = 3
-WHEEL_SLICES = [1, 0, 2, 1, 3, 0, 10, 2]
+CHEST_REWARD = 30
+WHEEL_SLICES = [5, 0, 10, 5, 20, 0, 50, 10]
 WHEEL_WEIGHTS = [24, 20, 16, 24, 6, 20, 1, 16]
-DAILY_BONUS = [1, 1, 2, 2, 3, 3, 5]
+DAILY_BONUS = [10, 15, 20, 25, 30, 40, 60]
 LEAGUES = [0, 2000, 10000, 50000, 200000]  # jami topilgan token bo'yicha ligalar chegarasi
 # --- Yangi o'yinlar (natija serverda tekshiriladi) ---
 MEMORY_PAIRS = 8
 MEMORY_DAILY = 3                              # kuniga mukofotli o'yinlar
-MEMORY_REWARDS = [(12, 3), (18, 2), (None, 1)]  # (yurishlar <=, token)
+MEMORY_REWARDS = [(12, 8), (18, 5), (None, 3)]  # (yurishlar <=, token)
 QUIZ_QUESTIONS = 10
 QUIZ_SECONDS = 60
 QUIZ_DAILY = 3                                # kuniga mukofotli raundlar
 QUIZ_MIN_CORRECT = 5                          # bundan kam to'g'ri javobga token yo'q
-QUIZ_CORRECT_PER_TOKEN = 5                    # har 5 to'g'ri javobga 1 token
+QUIZ_TOKEN_PER_CORRECT = 1
 CATCH_SECONDS = 30
-CATCH_DAILY = 3
+CATCH_DAILY = 5
 CATCH_MAX_SCORE = 60                          # natija mijozdan keladi, shuning uchun cheklangan
-CATCH_SCORE_PER_TOKEN = 20                    # har 20 ochkoga 1 token (o'yiniga ko'pi bilan 3)
-# Ball -> token ayirboshlash
-POINTS_PER_TOKEN = 500
-EXCHANGE_DAILY = 10                           # kuniga ko'pi bilan shuncha token
-# Himoya: bepul (reklamasiz) tokenlar kunlik limiti = FREE_BASE + bugungi reklamalar * FREE_PER_AD
-FREE_BASE = 5
-FREE_PER_AD = 1
+CATCH_POINTS = 5                              # TOKEN emas, BALL beradi (pul chiqimi yo'q)
 # Kunlik topshiriqlar (har kuni yangilanadi). field: daily jadvalidagi hisoblagich.
 QUESTS = [
-    {"id": "login", "type": "login", "field": "login", "goal": 1, "reward": 1},
-    {"id": "taps", "type": "taps", "field": "taps", "goal": 300, "reward": 2},
-    {"id": "taps2", "type": "taps", "field": "taps", "goal": 600, "reward": 3},
-    {"id": "spin", "type": "spin", "field": "spins", "goal": 1, "reward": 1},
-    {"id": "spin3", "type": "spin", "field": "spins", "goal": 3, "reward": 2},
-    {"id": "upgrade", "type": "upgrade", "field": "upgrades", "goal": 1, "reward": 1},
-    {"id": "ads", "type": "ads", "field": "ads", "goal": 3, "reward": 2},
-    {"id": "ads8", "type": "ads", "field": "ads", "goal": 6, "reward": 3},
-    {"id": "memory", "type": "memory", "field": "mem_wins", "goal": 1, "reward": 1},
-    {"id": "quiz", "type": "quiz", "field": "quiz_ok", "goal": 15, "reward": 1},
+    {"id": "login", "type": "login", "field": "login", "goal": 1, "reward": 10},
+    {"id": "taps", "type": "taps", "field": "taps", "goal": 300, "reward": 15},
+    {"id": "taps2", "type": "taps", "field": "taps", "goal": 600, "reward": 30},
+    {"id": "spin", "type": "spin", "field": "spins", "goal": 1, "reward": 10},
+    {"id": "spin3", "type": "spin", "field": "spins", "goal": 3, "reward": 20},
+    {"id": "upgrade", "type": "upgrade", "field": "upgrades", "goal": 1, "reward": 15},
+    {"id": "ads", "type": "ads", "field": "ads", "goal": 3, "reward": 20},
+    {"id": "ads8", "type": "ads", "field": "ads", "goal": 8, "reward": 40},
+    {"id": "memory", "type": "memory", "field": "mem_wins", "goal": 1, "reward": 10},
+    {"id": "quiz", "type": "quiz", "field": "quiz_ok", "goal": 15, "reward": 15},
 ]
 # Yutuqlar (bir marta olinadi, doimiy)
 ACHIEVEMENTS = [
-    {"id": "auto5", "type": "auto", "goal": 5, "reward": 3},
-    {"id": "auto15", "type": "auto", "goal": 15, "reward": 5},
-    {"id": "auto30", "type": "auto", "goal": 30, "reward": 10},
-    {"id": "power5", "type": "power", "goal": 5, "reward": 3},
-    {"id": "power10", "type": "power", "goal": 10, "reward": 5},
-    {"id": "streak7", "type": "streak", "goal": 7, "reward": 5},
-    {"id": "invites3", "type": "invites", "goal": 3, "reward": 5},
-    {"id": "invites10", "type": "invites", "goal": 10, "reward": 10},
+    {"id": "auto5", "type": "auto", "goal": 5, "reward": 30},
+    {"id": "auto15", "type": "auto", "goal": 15, "reward": 80},
+    {"id": "auto30", "type": "auto", "goal": 30, "reward": 200},
+    {"id": "power5", "type": "power", "goal": 5, "reward": 30},
+    {"id": "power10", "type": "power", "goal": 10, "reward": 80},
+    {"id": "streak7", "type": "streak", "goal": 7, "reward": 100},
+    {"id": "invites3", "type": "invites", "goal": 3, "reward": 100},
+    {"id": "invites10", "type": "invites", "goal": 10, "reward": 300},
 ]
 # Narxlar shartli: haqiqiy reklama daromadingizga qarab o'zgartiring.
 PACKS = [
-    {"id": "ff100", "game": "Free Fire", "title": "100", "unit": "gem", "cost": 5000},
-    {"id": "ff310", "game": "Free Fire", "title": "310", "unit": "gem", "cost": 14500},
-    {"id": "ff520", "game": "Free Fire", "title": "520", "unit": "gem", "cost": 23000},
-    {"id": "ff1060", "game": "Free Fire", "title": "1060", "unit": "gem", "cost": 46000},
+    {"id": "ff100", "game": "Free Fire", "title": "100", "unit": "gem", "cost": 2500},
+    {"id": "ff310", "game": "Free Fire", "title": "310", "unit": "gem", "cost": 7000},
+    {"id": "ff520", "game": "Free Fire", "title": "520", "unit": "gem", "cost": 11500},
+    {"id": "ff1060", "game": "Free Fire", "title": "1060", "unit": "gem", "cost": 23000},
 ]
 # Hamkor topshiriqlari (kanalga obuna). Bot kanalda ADMIN bo'lishi shart.
 PARTNER_TASKS = [
@@ -173,7 +165,6 @@ CREATE TABLE IF NOT EXISTS daily (
     upgrades INTEGER NOT NULL DEFAULT 0, token_ads INTEGER NOT NULL DEFAULT 0,
     mem_wins INTEGER NOT NULL DEFAULT 0, quiz_rounds INTEGER NOT NULL DEFAULT 0,
     quiz_ok INTEGER NOT NULL DEFAULT 0, catch_plays INTEGER NOT NULL DEFAULT 0,
-    free_tokens INTEGER NOT NULL DEFAULT 0, exchanged INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, day)
 );
 CREATE TABLE IF NOT EXISTS games (
@@ -210,8 +201,6 @@ MIGRATIONS = [
     ("daily", "quiz_rounds", "INTEGER NOT NULL DEFAULT 0"),
     ("daily", "quiz_ok", "INTEGER NOT NULL DEFAULT 0"),
     ("daily", "catch_plays", "INTEGER NOT NULL DEFAULT 0"),
-    ("daily", "free_tokens", "INTEGER NOT NULL DEFAULT 0"),
-    ("daily", "exchanged", "INTEGER NOT NULL DEFAULT 0"),
 ]
 INDEXES = [
     "CREATE INDEX IF NOT EXISTS idx_users_inv ON users(invited_by)",
@@ -299,22 +288,7 @@ def lang_of(code):
     return "uz" if code.startswith("uz") else "ru" if code.startswith("ru") else "en"
 
 
-def free_left(c, uid):
-    d = get_daily(c, uid, day_str())
-    return max(0, FREE_BASE + d["ads"] * FREE_PER_AD - d["free_tokens"])
-
-
 def credit(c, uid, delta, reason):
-    """Bepul manbalar kunlik limitga bo'ysunadi. Haqiqatda berilgan miqdorni qaytaradi."""
-    if delta > 0 and (reason in ("chest", "daily", "wheel", "memory", "quiz", "catch", "exchange")
-                      or reason.startswith("quest:")):
-        left = free_left(c, uid)
-        # topshiriq/sandiq/bonus qisman berilmaydi: rollback bo'ladi, keyin qayta olinadi
-        if delta > left and (reason in ("chest", "daily") or reason.startswith("quest:")):
-            raise HTTPException(400, "free_cap")
-        delta = min(delta, left)
-        c.execute("UPDATE daily SET free_tokens = free_tokens + ? WHERE user_id = ? AND day = ?",
-                  (delta, uid, day_str()))
     c.execute(
         "UPDATE users SET balance = balance + ?, earned = earned + ? WHERE user_id = ?",
         (delta, max(delta, 0), uid),
@@ -323,7 +297,6 @@ def credit(c, uid, delta, reason):
         "INSERT INTO ledger (user_id, delta, reason, ts) VALUES (?,?,?,?)",
         (uid, delta, reason, time.time()),
     )
-    return delta
 
 
 def upgrade_value(key, level):
@@ -507,7 +480,6 @@ def build_state(c, uid):
         "energy_regen": st["regen"],
         "tap_power": st["power"],
         "upgrades": upgrades,
-        "exchange": {"rate": POINTS_PER_TOKEN, "left": max(0, EXCHANGE_DAILY - get_daily(c, uid, day)["exchanged"])},
         "auto": auto,
         "tap_points": tap_points,
         "tap_goal": TAP_GOAL,
@@ -567,14 +539,10 @@ def auth(x_init_data: str = Header(default="")):
 # --------------------------------- API ---------------------------------
 @asynccontextmanager
 async def lifespan(app):
-    global BOT_USERNAME
     init_db()
-    BOT_USERNAME = (await bot.get_me()).username or ""
-    if WEBAPP_URL:
-        with suppress(Exception):
-            await bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(text="Play", web_app=WebAppInfo(url=WEBAPP_URL)))
-    task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
+    # Veb-ilova darhol ishga tushadi; Telegram bilan bog'lanish fonda (xato bo'lsa qayta uriniladi).
+    # Shunday qilib Telegram API vaqtincha javob bermasa ham sahifa o'chib qolmaydi.
+    task = asyncio.create_task(run_bot())
     yield
     task.cancel()
     with suppress(asyncio.CancelledError, Exception):
@@ -582,6 +550,31 @@ async def lifespan(app):
     await bot.session.close()
     if POOL is not None:
         POOL.close()
+
+
+async def run_bot():
+    global BOT_USERNAME
+    while not BOT_USERNAME:
+        try:
+            BOT_USERNAME = (await bot.get_me()).username or ""
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("bot.get_me xato, 5 soniyadan keyin qayta uriniladi")
+            await asyncio.sleep(5)
+    if WEBAPP_URL:
+        with suppress(Exception):
+            await bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(text="Play", web_app=WebAppInfo(url=WEBAPP_URL)))
+    while True:  # deploy paytida ikki nusxa bir vaqtda ishlasa (Conflict) o'zi tiklanadi
+        try:
+            await dp.start_polling(bot, handle_signals=False)
+            return
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("polling to'xtadi, 5 soniyadan keyin qayta ishga tushadi")
+            await asyncio.sleep(5)
 
 
 app = FastAPI(lifespan=lifespan)
@@ -624,6 +617,13 @@ class ScoreIn(BaseModel):
 @app.get("/")
 def index():
     return FileResponse(os.path.join(BASE, "index.html"), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/config")
+def config():
+    """Ochiq (login talab qilmaydi): Telegramdan tashqarida ochilganda ham sahifa
+    reklama skriptini yuklay oladi va "Telegramda ochish" tugmasini ko'rsata oladi."""
+    return {"bot": BOT_USERNAME or os.getenv("BOT_USERNAME", ""), "block_id": AD_BLOCK_ID}
 
 
 @app.get("/health")
@@ -701,7 +701,7 @@ def wheel_spin(user=Depends(auth)):
         idx = rng.choices(range(len(WHEEL_SLICES)), weights=WHEEL_WEIGHTS)[0]
         prize = WHEEL_SLICES[idx]
         if prize:
-            prize = credit(c, uid, prize, "wheel")
+            credit(c, uid, prize, "wheel")
         get_daily(c, uid, day)
         c.execute("UPDATE daily SET spins = spins + 1 WHERE user_id = ? AND day = ?", (uid, day))
         st = build_state(c, uid)
@@ -772,22 +772,6 @@ def ad_reward(body: AdIn, user=Depends(auth)):
                     (now, now + AUTO_RUN_SECONDS, uid))
             else:
                 c.execute("UPDATE users SET auto_ads = ? WHERE user_id = ?", (have, uid))
-        return build_state(c, uid)
-
-
-@app.post("/api/exchange")
-def exchange(user=Depends(auth)):
-    uid = user["id"]
-    with tx() as c:
-        u = get_user(c, uid)
-        day = day_str()
-        left = EXCHANGE_DAILY - get_daily(c, uid, day)["exchanged"]
-        n = min(u["points"] // POINTS_PER_TOKEN, left, free_left(c, uid))
-        if n <= 0:
-            raise HTTPException(400, "not_enough_points" if u["points"] < POINTS_PER_TOKEN else "free_cap")
-        n = credit(c, uid, n, "exchange")
-        c.execute("UPDATE users SET points = points - ? WHERE user_id = ?", (n * POINTS_PER_TOKEN, uid))
-        c.execute("UPDATE daily SET exchanged = exchanged + ? WHERE user_id = ? AND day = ?", (n, uid, day))
         return build_state(c, uid)
 
 
@@ -1012,7 +996,7 @@ def memory_flip(body: FlipIn, user=Depends(auth)):
             reward = 0
             if d["mem_wins"] < MEMORY_DAILY:
                 reward = next(r for lim, r in MEMORY_REWARDS if lim is None or g["moves"] <= lim)
-                reward = credit(c, uid, reward, "memory")
+                credit(c, uid, reward, "memory")
             c.execute("UPDATE daily SET mem_wins = mem_wins + 1 WHERE user_id = ? AND day = ?", (uid, day))
             drop_game(c, uid, "memory")
             res.update(done=True, reward=reward, state=build_state(c, uid))
@@ -1080,8 +1064,8 @@ def quiz_answer(body: AnswerIn, user=Depends(auth)):
             return res
         reward = 0
         if g["ok"] >= QUIZ_MIN_CORRECT and d["quiz_rounds"] < QUIZ_DAILY:
-            reward = g["ok"] // QUIZ_CORRECT_PER_TOKEN
-            reward = credit(c, uid, reward, "quiz")
+            reward = g["ok"] * QUIZ_TOKEN_PER_CORRECT
+            credit(c, uid, reward, "quiz")
             c.execute("UPDATE daily SET quiz_rounds = quiz_rounds + 1 WHERE user_id = ? AND day = ?", (uid, day))
         drop_game(c, uid, "quiz")
         res.update(reward=reward, state=build_state(c, uid))
@@ -1110,11 +1094,11 @@ def catch_finish(body: ScoreIn, user=Depends(auth)):
         day = day_str()
         if get_daily(c, uid, day)["catch_plays"] >= CATCH_DAILY:
             raise HTTPException(400, "game_cap")
-        gain = max(0, min(body.score, CATCH_MAX_SCORE)) // CATCH_SCORE_PER_TOKEN
-        gain = credit(c, uid, gain, "catch")
+        gain = max(0, min(body.score, CATCH_MAX_SCORE)) * CATCH_POINTS
+        c.execute("UPDATE users SET points = points + ? WHERE user_id = ?", (gain, uid))
         c.execute("UPDATE daily SET catch_plays = catch_plays + 1 WHERE user_id = ? AND day = ?", (uid, day))
         drop_game(c, uid, "catch")
-        return {"tokens": gain, "state": build_state(c, uid)}
+        return {"points": gain, "state": build_state(c, uid)}
 
 
 # --------------------------------- Bot ---------------------------------

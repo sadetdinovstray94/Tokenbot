@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Tokens</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
 <style>
 :root{--bg:#0a0f1f;--card:#131a33;--card2:#1b2447;--line:#ffffff12;--tx:#eef1ff;--mut:#8f98bd;--ac:#3ddc97;--ac2:#6c8cff;--gold:#ffc23d;--warn:#ffb84d;--r:20px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -334,7 +335,7 @@ function vCatch(result) {
   C = null;
   const g = S.games.catch;
   $('#view').innerHTML = `${vh(t('catch'))}<div class="card gcard">${scene('catch')}</div>
-  ${result != null ? `<div class="card center"><div class="big" style="justify-content:center">${il('coin', 34)}+${num(result)}</div><div class="mut">${t('tokens')}</div></div>` : ''}
+  ${result != null ? `<div class="card center"><div class="big" style="justify-content:center">${il('star', 34)}+${num(result)}</div><div class="mut">${t('points')}</div></div>` : ''}
   <div class="card"><div class="row"><div style="flex:1">${t('catch_rules', g.seconds)}</div>${badge('catch')}</div></div>
   <button class="pri" ${g.left ? '' : 'disabled'} onclick="startCatch()">${ic('play', 18)}${g.left ? t('start') : t('tomorrow')}</button>`;
 }
@@ -374,7 +375,7 @@ async function finishCatch(me) {
   for (let i = 0; i < 3; i++) {
     try {
       const r = await api('/catch/finish', {score: me.score});
-      setS(r.state); if (C === me) vCatch(r.tokens); return;
+      setS(r.state); if (C === me) vCatch(r.points); return;
     } catch (e) {
       if (e.message !== 'not_ready' || i === 2) { fail(e); if (C === me) vCatch(); return; }
       await sleep(1500);
@@ -385,10 +386,10 @@ async function finishCatch(me) {
 /* ---------- tarjimalar ---------- */
 const D = {
 en: {
-  memory:"Memory", memory_d:"Find all the pairs", memory_hint:"Fewer moves — bigger reward", moves:"Moves: {0}", quiz:"Quick math", quiz_d:"Solve against the clock", quiz_rules:"{0} questions in {1} seconds. At least {2} correct to earn tokens.", catch:"Crystal catch", catch_d:"Catch crystals, avoid bombs", catch_rules:"{0} seconds. Crystal +1, bomb −5. Every 20 score = 1 token.", start:"Start", again:"Play again", no_reward:"No reward this time", tomorrow:"Come back tomorrow", new_games:"Games", q_memory:"Win a Memory game", q_quiz:"Answer {0} math questions", e_no_game:"Start the game again", e_game_cap:"Daily game limit reached", h_welcome:"Welcome bonus", h_referral:"Friend invited", h_ad:"Ad", h_wheel:"Wheel", h_daily:"Daily bonus", h_chest:"Chest", h_memory:"Memory", h_quiz:"Quick math", h_quest:"Quest", h_achv:"Achievement", h_partner:"Partner task", h_order:"Order",
+  memory:"Memory", memory_d:"Find all the pairs", memory_hint:"Fewer moves — bigger reward", moves:"Moves: {0}", quiz:"Quick math", quiz_d:"Solve against the clock", quiz_rules:"{0} questions in {1} seconds. At least {2} correct to earn tokens.", catch:"Crystal catch", catch_d:"Catch crystals, avoid bombs", catch_rules:"{0} seconds. Crystal +1, bomb −5. You earn points for upgrades.", start:"Start", again:"Play again", no_reward:"No reward this time", tomorrow:"Come back tomorrow", new_games:"Games", q_memory:"Win a Memory game", q_quiz:"Answer {0} math questions", e_no_game:"Start the game again", e_game_cap:"Daily game limit reached", h_welcome:"Welcome bonus", h_referral:"Friend invited", h_ad:"Ad", h_wheel:"Wheel", h_daily:"Daily bonus", h_chest:"Chest", h_memory:"Memory", h_quiz:"Quick math", h_quest:"Quest", h_achv:"Achievement", h_partner:"Partner task", h_order:"Order",
   home:"Home", games:"Games", tasks:"Tasks", friends:"Friends", settings:"Settings",
   balance:"Your balance", tokens:"tokens", nextpack:"To the first pack", packs:"Game packs", redeem:"Get",
-  watch_ad:"Watch ad", ad_plus:"+{0} tokens", ads_left:"{0} ads left today", ad_wait:"Wait {0}s",
+  watch_ad:"Watch ad", ad_plus:"+{0} tokens", ads_left:"{0} ads left today", ad_wait:"Wait {0}s", ad_none:"No ad available right now. Try again later", ad_off:"Ads are unavailable. Open the app from Telegram",
   tap:"Tapper", tap_d:"Tap, collect points, open the daily chest",
   wheel:"Wheel of fortune", wheel_d:"One free spin every day",
   daily:"Daily bonus", daily_d:"Come back every day for more",
@@ -403,7 +404,7 @@ en: {
   language:"Language", orders:"My orders", history:"History", empty:"Nothing here yet",
   enter_id:"Enter your game ID", confirm:"Confirm", order_ok:"Order sent! We will top up soon.",
   pending:"Pending", done:"Done", demo_ad:"Demo ad", share_text:"Play and get game currency for free!",
-  e_cooldown:"Please wait a bit", e_cap:"Daily ad limit reached", exchange:"Exchange {0} points → 1 token (left today: {1})", e_free_cap:"Daily free token limit reached. Watch an ad to raise it.", e_not_enough_points:"Not enough points", e_not_enough:"Not enough tokens",
+  e_cooldown:"Please wait a bit", e_cap:"Daily ad limit reached", e_not_enough:"Not enough tokens",
   e_already:"Already claimed", e_not_ready:"Not ready yet", e_no_spin:"No spins left",
   e_bad_player_id:"Check the game ID", e_not_subscribed:"Subscription not found",
   e_unauthorized:"Open this app from Telegram", e_generic:"Something went wrong",
@@ -416,10 +417,10 @@ en: {
   auto_levelup:"Level up", auto_started:"Autoclicker is running for {0} min", e_no_auto:"Unlock the autoclicker first"
 },
 ru: {
-  memory:"Память", memory_d:"Найди все пары", memory_hint:"Меньше ходов — больше награда", moves:"Ходы: {0}", quiz:"Быстрый счёт", quiz_d:"Решай на время", quiz_rules:"{0} примеров за {1} секунд. Токены — от {2} правильных.", catch:"Ловец кристаллов", catch_d:"Лови кристаллы, избегай бомб", catch_rules:"{0} секунд. Кристалл +1, бомба −5. Каждые 20 очков = 1 токен.", start:"Начать", again:"Ещё раз", no_reward:"В этот раз без награды", tomorrow:"Приходи завтра", new_games:"Игры", q_memory:"Выиграй в «Память»", q_quiz:"Реши {0} примеров", e_no_game:"Начни игру заново", e_game_cap:"Дневной лимит игры исчерпан", h_welcome:"Приветственный бонус", h_referral:"Приглашён друг", h_ad:"Реклама", h_wheel:"Колесо", h_daily:"Ежедневный бонус", h_chest:"Сундук", h_memory:"Память", h_quiz:"Быстрый счёт", h_quest:"Задание", h_achv:"Достижение", h_partner:"Задание партнёра", h_order:"Заказ",
+  memory:"Память", memory_d:"Найди все пары", memory_hint:"Меньше ходов — больше награда", moves:"Ходы: {0}", quiz:"Быстрый счёт", quiz_d:"Решай на время", quiz_rules:"{0} примеров за {1} секунд. Токены — от {2} правильных.", catch:"Ловец кристаллов", catch_d:"Лови кристаллы, избегай бомб", catch_rules:"{0} секунд. Кристалл +1, бомба −5. Даёт очки для улучшений.", start:"Начать", again:"Ещё раз", no_reward:"В этот раз без награды", tomorrow:"Приходи завтра", new_games:"Игры", q_memory:"Выиграй в «Память»", q_quiz:"Реши {0} примеров", e_no_game:"Начни игру заново", e_game_cap:"Дневной лимит игры исчерпан", h_welcome:"Приветственный бонус", h_referral:"Приглашён друг", h_ad:"Реклама", h_wheel:"Колесо", h_daily:"Ежедневный бонус", h_chest:"Сундук", h_memory:"Память", h_quiz:"Быстрый счёт", h_quest:"Задание", h_achv:"Достижение", h_partner:"Задание партнёра", h_order:"Заказ",
   home:"Главная", games:"Игры", tasks:"Задания", friends:"Друзья", settings:"Настройки",
   balance:"Твой баланс", tokens:"токенов", nextpack:"До первого пакета", packs:"Игровые пакеты", redeem:"Получить",
-  watch_ad:"Смотреть рекламу", ad_plus:"+{0} токенов", ads_left:"Осталось рекламы сегодня: {0}", ad_wait:"Подожди {0} с",
+  watch_ad:"Смотреть рекламу", ad_plus:"+{0} токенов", ads_left:"Осталось рекламы сегодня: {0}", ad_wait:"Подожди {0} с", ad_none:"Сейчас нет рекламы. Попробуй позже", ad_off:"Реклама недоступна. Открой приложение из Telegram",
   tap:"Тапалка", tap_d:"Тапай, копи очки, открой ежедневный сундук",
   wheel:"Колесо фортуны", wheel_d:"Одно бесплатное вращение в день",
   daily:"Ежедневный бонус", daily_d:"Заходи каждый день — бонус растёт",
@@ -434,7 +435,7 @@ ru: {
   language:"Язык", orders:"Мои заказы", history:"История", empty:"Пока пусто",
   enter_id:"Введи свой игровой ID", confirm:"Подтвердить", order_ok:"Заказ отправлен! Скоро пополним.",
   pending:"В обработке", done:"Выполнен", demo_ad:"Демо-реклама", share_text:"Играй и получай игровую валюту бесплатно!",
-  e_cooldown:"Подожди немного", e_cap:"Дневной лимит рекламы исчерпан", exchange:"Обменять {0} очков → 1 токен (осталось: {1})", e_free_cap:"Лимит бесплатных токенов. Посмотри рекламу, чтобы увеличить.", e_not_enough_points:"Недостаточно очков", e_not_enough:"Недостаточно токенов",
+  e_cooldown:"Подожди немного", e_cap:"Дневной лимит рекламы исчерпан", e_not_enough:"Недостаточно токенов",
   e_already:"Уже получено", e_not_ready:"Ещё не готово", e_no_spin:"Вращений нет",
   e_bad_player_id:"Проверь игровой ID", e_not_subscribed:"Подписка не найдена",
   e_unauthorized:"Открой приложение из Telegram", e_generic:"Что-то пошло не так",
@@ -447,10 +448,10 @@ ru: {
   auto_levelup:"Повысить", auto_started:"Автокликер работает {0} мин", e_no_auto:"Сначала открой автокликер"
 },
 uz: {
-  memory:"Xotira", memory_d:"Barcha juftliklarni toping", memory_hint:"Yurish qancha kam bo'lsa, mukofot shuncha katta", moves:"Yurishlar: {0}", quiz:"Tez hisob", quiz_d:"Vaqtga qarshi misol yeching", quiz_rules:"{1} soniyada {0} ta misol. Token olish uchun kamida {2} ta to'g'ri javob.", catch:"Kristall ovi", catch_d:"Kristallni tuting, bombadan qoching", catch_rules:"{0} soniya. Kristall +1, bomba −5. Har 20 ochko = 1 token.", start:"Boshlash", again:"Yana o'ynash", no_reward:"Bu safar mukofot yo'q", tomorrow:"Ertaga qayting", new_games:"O'yinlar", q_memory:"Xotira o'yinida yuting", q_quiz:"{0} ta misolni to'g'ri yeching", e_no_game:"O'yinni qaytadan boshlang", e_game_cap:"Kunlik o'yin limiti tugadi", h_welcome:"Xush kelibsiz bonusi", h_referral:"Do'st taklifi", h_ad:"Reklama", h_wheel:"G'ildirak", h_daily:"Kunlik bonus", h_chest:"Sandiq", h_memory:"Xotira", h_quiz:"Tez hisob", h_quest:"Topshiriq", h_achv:"Yutuq", h_partner:"Hamkor topshirig'i", h_order:"Buyurtma",
+  memory:"Xotira", memory_d:"Barcha juftliklarni toping", memory_hint:"Yurish qancha kam bo'lsa, mukofot shuncha katta", moves:"Yurishlar: {0}", quiz:"Tez hisob", quiz_d:"Vaqtga qarshi misol yeching", quiz_rules:"{1} soniyada {0} ta misol. Token olish uchun kamida {2} ta to'g'ri javob.", catch:"Kristall ovi", catch_d:"Kristallni tuting, bombadan qoching", catch_rules:"{0} soniya. Kristall +1, bomba −5. Yaxshilashlar uchun ball beradi.", start:"Boshlash", again:"Yana o'ynash", no_reward:"Bu safar mukofot yo'q", tomorrow:"Ertaga qayting", new_games:"O'yinlar", q_memory:"Xotira o'yinida yuting", q_quiz:"{0} ta misolni to'g'ri yeching", e_no_game:"O'yinni qaytadan boshlang", e_game_cap:"Kunlik o'yin limiti tugadi", h_welcome:"Xush kelibsiz bonusi", h_referral:"Do'st taklifi", h_ad:"Reklama", h_wheel:"G'ildirak", h_daily:"Kunlik bonus", h_chest:"Sandiq", h_memory:"Xotira", h_quiz:"Tez hisob", h_quest:"Topshiriq", h_achv:"Yutuq", h_partner:"Hamkor topshirig'i", h_order:"Buyurtma",
   home:"Bosh sahifa", games:"O'yinlar", tasks:"Topshiriqlar", friends:"Do'stlar", settings:"Sozlamalar",
   balance:"Balansingiz", tokens:"token", nextpack:"Birinchi paketgacha", packs:"O'yin paketlari", redeem:"Olish",
-  watch_ad:"Reklama ko'rish", ad_plus:"+{0} token", ads_left:"Bugun qolgan reklama: {0}", ad_wait:"{0} soniya kuting",
+  watch_ad:"Reklama ko'rish", ad_plus:"+{0} token", ads_left:"Bugun qolgan reklama: {0}", ad_wait:"{0} soniya kuting", ad_none:"Hozir reklama yo'q. Keyinroq urinib ko'ring", ad_off:"Reklama mavjud emas. Ilovani Telegram ichidan oching",
   tap:"Tapalka", tap_d:"Bosing, ochko yig'ing, kunlik sandiqni oching",
   wheel:"Omad g'ildiragi", wheel_d:"Kuniga bitta bepul aylantirish",
   daily:"Kunlik bonus", daily_d:"Har kuni kiring — bonus oshadi",
@@ -465,7 +466,7 @@ uz: {
   language:"Til", orders:"Buyurtmalarim", history:"Tarix", empty:"Hozircha bo'sh",
   enter_id:"O'yin ID raqamingizni kiriting", confirm:"Tasdiqlash", order_ok:"Buyurtma yuborildi! Tez orada to'ldiramiz.",
   pending:"Kutilmoqda", done:"Bajarildi", demo_ad:"Demo reklama", share_text:"O'ynab, o'yin valyutasini bepul oling!",
-  e_cooldown:"Biroz kuting", e_cap:"Kunlik reklama limiti tugadi", exchange:"{0} ball → 1 token (bugun qoldi: {1})", e_free_cap:"Bepul token limiti tugadi. Oshirish uchun reklama ko'ring.", e_not_enough_points:"Ball yetarli emas", e_not_enough:"Token yetarli emas",
+  e_cooldown:"Biroz kuting", e_cap:"Kunlik reklama limiti tugadi", e_not_enough:"Token yetarli emas",
   e_already:"Allaqachon olingan", e_not_ready:"Hali tayyor emas", e_no_spin:"Aylantirish qolmadi",
   e_bad_player_id:"O'yin ID ni tekshiring", e_not_subscribed:"Obuna topilmadi",
   e_unauthorized:"Ilovani Telegram ichidan oching", e_generic:"Nimadir xato ketdi",
@@ -524,10 +525,18 @@ function closeSheet() { const m = $('#modal'); m.classList.add('hidden'); m.inne
 
 /* ---------- reklama ---------- */
 let adCtl = null;
+const CFG = {bot: '', block_id: ''};
 function showAd() {
-  if (S.ad.block_id && window.Adsgram) {
-    try { adCtl = adCtl || window.Adsgram.init({blockId: S.ad.block_id}); return adCtl.show().then(() => true).catch(() => false); }
-    catch (e) { return Promise.resolve(false); }
+  const bid = String((S && S.ad.block_id) || CFG.block_id || '');
+  if (bid) {
+    // Haqiqiy blok ulangan: mukofot FAQAT reklama oxirigacha ko'rilganda (done === true).
+    // SDK yuklanmasa demo-reklama ko'rsatilmaydi (aks holda bepul token berib yuborilardi).
+    if (!window.Adsgram) { toast(t('ad_off')); return Promise.resolve(false); }
+    try { adCtl = adCtl || window.Adsgram.init({blockId: bid, debug: false}); }
+    catch (e) { toast(t('ad_none')); return Promise.resolve(false); }
+    return adCtl.show()
+      .then(r => !!(r && r.done))
+      .catch(r => { if (r && r.error) toast(t('ad_none')); return false; });  // yopib qo'yish = xato emas, jimgina
   }
   return new Promise(res => {
     let n = 5; const m = $('#modal'); m.classList.remove('hidden'); m.onclick = null;
@@ -611,8 +620,7 @@ function vTap() {
   timers.forEach(clearInterval); timers = [];
   L.pend = 0; tapSync();
   $('#view').innerHTML = `${vh(t('tap'))}
-  <div class="card"><div class="mut">${t('points')}</div><b id="pts" style="font-size:30px;display:flex;align-items:center;gap:8px"></b>
-      <button class="sec" onclick="exchangePts()">${t('exchange', num(S.exchange.rate), S.exchange.left)}</button></div>
+  <div class="card"><div class="mut">${t('points')}</div><b id="pts" style="font-size:30px;display:flex;align-items:center;gap:8px"></b></div>
   <div class="card"><div class="row"><div style="flex:1"><div class="mut">${t('chest_progress')}</div><b id="tp" style="font-size:20px"></b></div>
     <button id="chest" class="pri" style="width:auto" onclick="claimChest()"></button></div><div class="bar"><i id="pbar"></i></div></div>
   <div class="tapzone"><div class="halo"></div><button id="tapBtn" class="tapbtn">${CRYSTAL}</button></div>
@@ -624,9 +632,6 @@ function vTap() {
   timers.push(setInterval(() => { L.e = Math.min(S.energy_max, L.e + S.energy_regen / 4); paintTap(); }, 250));
   timers.push(setInterval(() => { flushTaps(); autoTick(); }, 1000));
   timers.push(setInterval(resync, 15000));
-}
-async function exchangePts() {
-  try { await flushTaps(); setS(await api('/exchange', {})); if (view === 'tap') vTap(); } catch (e) { fail(e); }
 }
 function onTap(ev) {
   ev.preventDefault();
@@ -843,13 +848,29 @@ async function showHistory() {
 }
 
 /* ---------- ishga tushirish ---------- */
+const LAND = {
+  en: {t: 'Earn tokens, get game top-ups', d: 'Tap, play mini-games, spin the wheel and complete quests to collect tokens, then exchange them for Free Fire diamonds. Watching ads is optional and gives bonus tokens.', b: 'Open in Telegram', n: 'This app works inside Telegram.'},
+  ru: {t: 'Зарабатывай токены, получай донат', d: 'Тапай, играй в мини-игры, крути колесо и выполняй задания, чтобы копить токены и обменивать их на алмазы Free Fire. Просмотр рекламы — по желанию, за бонусные токены.', b: 'Открыть в Telegram', n: 'Приложение работает внутри Telegram.'},
+  uz: {t: 'Token yig\'ing, o\'yin donatini oling', d: 'Bosing, mini-o\'yinlar o\'ynang, g\'ildirak aylantiring va topshiriqlarni bajaring, tokenlarni Free Fire olmoslariga almashtiring. Reklama ko\'rish ixtiyoriy va qo\'shimcha token beradi.', b: 'Telegram\'da ochish', n: 'Ilova Telegram ichida ishlaydi.'}
+};
+function landing() {
+  const l = LAND[lang] || LAND.en, link = CFG.bot ? 'https://t.me/' + CFG.bot : '';
+  $('#nav').style.display = 'none';
+  $('#main').innerHTML = `<div class="card center" style="margin-top:12vh;padding:28px 20px"><div style="display:flex;justify-content:center">${il('coin', 72)}</div>
+    <h2 style="margin:16px 0 8px">${l.t}</h2><div class="mut" style="margin-bottom:18px">${l.d}</div>
+    ${link ? `<a href="${esc(link)}" style="text-decoration:none"><button class="pri">${l.b}</button></a>` : ''}
+    <div class="mut" style="margin-top:12px">${l.n}</div></div>`;
+}
 (async () => {
   $('#main').innerHTML = `<div class="splash">${il('coin', 64)}</div>`;
+  const nl = (navigator.language || 'en').toLowerCase();
+  lang = nl.startsWith('uz') ? 'uz' : nl.startsWith('ru') ? 'ru' : 'en';
   const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   if (u && u.language_code) lang = u.language_code.startsWith('uz') ? 'uz' : u.language_code.startsWith('ru') ? 'ru' : 'en';
+  try { Object.assign(CFG, await (await fetch('/api/config')).json()); } catch (e) {}
+  if (!(tg && tg.initData)) return landing();   // Telegramdan tashqarida: tushunarli sahifa (reklama moderatsiyasi uchun ham)
   try { setS(await api('/me')); lang = S.lang; }
   catch (e) { $('#main').innerHTML = `<div class="card center" style="margin-top:60px">${t('e_unauthorized')}</div>`; return; }
-  if (S.ad.block_id) { const s = document.createElement('script'); s.src = 'https://sad.adsgram.ai/js/sad.min.js'; document.head.appendChild(s); }
   buildNav(); go('home');
 })();
 </script>
