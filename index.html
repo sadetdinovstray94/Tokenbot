@@ -144,6 +144,70 @@ button.sec{background:linear-gradient(180deg,#5a2f9c,#3d2068)}
 .pack.gem{background:linear-gradient(165deg,#2b6fe0 0%,#2c1650 65%)}
 #snd{position:fixed;right:12px;bottom:calc(82px + env(safe-area-inset-bottom));width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#3d2068ee;color:#fff;font-size:20px;z-index:7}
 #snd.off{opacity:.5;text-decoration:line-through}
+#nav button{min-width:0}
+/* ===== o'yinlar dizayni ===== */
+.gcard{position:relative;transition:transform .12s;box-shadow:0 12px 30px #0006}
+.gcard:active{transform:scale(.98)}
+.shine{position:relative;overflow:hidden}
+.shine::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,#ffffff38,transparent);transform:skewX(-18deg);animation:shine 3.2s ease-in-out infinite;pointer-events:none}
+@keyframes shine{55%,100%{left:130%}}
+.prize{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:5px;background:#160825cc;border:1px solid #ffd25a88;color:#ffd25a;font:800 13px system-ui;padding:5px 10px 5px 7px;border-radius:20px;z-index:1}
+.bob{animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{50%{translate:0 -6px}}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tiles .tile{width:auto;position:relative}
+.tiles .tile:first-child{grid-column:1/-1;border:1px solid #ffd25a77;box-shadow:0 0 24px #ffd25a33}
+.tile b{font-size:13px}
+.win{position:fixed;inset:0;z-index:30;background:#0d0418d9;display:flex;align-items:center;justify-content:center;padding:24px}
+.win .box{width:100%;max-width:340px;text-align:center;border-radius:28px;padding:26px 18px;background:linear-gradient(165deg,#5a2f9c,#22103f);border:1px solid #ffd25a88;box-shadow:0 0 60px #ffb52e55;animation:pop .45s cubic-bezier(.2,1.5,.4,1)}
+.win.lose .box{border-color:var(--line);box-shadow:none}
+.win h2{font-size:26px;margin:10px 0}
+.win .amt{font-size:46px;font-weight:900;color:#ffd25a;margin-bottom:14px}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.conf{position:fixed;top:-14px;width:9px;height:14px;z-index:31;pointer-events:none;animation:conf linear forwards}
+@keyframes conf{to{transform:translateY(106vh) rotate(720deg)}}
+/* tapalka */
+.tapzone .ringp{position:absolute;width:268px;height:268px;transform:rotate(-90deg)}
+.combo{position:absolute;right:0;top:0;font:900 26px system-ui;color:#ffd25a;text-shadow:0 0 14px #ff8a1f;transition:opacity .2s}
+.shard{position:fixed;width:9px;height:9px;border-radius:2px;pointer-events:none;z-index:8;animation:shard .55s ease-out forwards}
+@keyframes shard{to{transform:translate(var(--x),var(--y)) rotate(200deg) scale(.2);opacity:0}}
+.rank{border:1px solid #ffd25a55}
+.prizes{display:flex;gap:6px;overflow-x:auto;margin:10px 0;scrollbar-width:none}
+.prizes span{flex:none;padding:6px 10px;border-radius:12px;background:#ffffff12;font:800 13px system-ui;color:#ffd25a}
+/* g'ildirak */
+.wheelbox{width:min(340px,88vw)}
+.wheelbox .ring{inset:-14px}
+.bulb{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 10px 3px #ffe27a;z-index:2;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.ptr.tick{animation:tick .16s linear infinite}
+@keyframes tick{50%{transform:rotate(-14deg)}}
+.jack{text-align:center;font:900 22px system-ui;color:#ffd25a;text-shadow:0 0 18px #ff8a1f;margin-bottom:24px}
+/* kunlik bonus */
+.day.last7{grid-column:span 2;background:linear-gradient(140deg,#8a5a12,#3a1d70);border-color:#ffd25a88}
+.day.now{animation:glow 1.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 30px #ffb52ecc}}
+/* olmos ovi */
+.pot{display:flex;gap:8px;margin:12px 0}
+.pot div{flex:1;border-radius:14px;background:#ffffff10;padding:10px 4px}
+.pot b{display:block;font-size:22px;color:#ffd25a}
+.vs{display:flex;align-items:stretch;gap:8px;margin-bottom:10px}
+.pl{flex:1;min-width:0;border-radius:16px;padding:9px;background:#ffffff0d;border:2px solid transparent;text-align:center}
+.pl .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:13px}
+.pl b{font-size:26px}
+.pl.me{color:#5dffc0}.pl.op{color:#ff7ab0}
+.pl.act{border-color:currentColor;box-shadow:0 0 18px currentColor}
+.hboard{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;padding:6px;border-radius:16px;background:#12072299;border:1px solid var(--line);touch-action:manipulation}
+.hc{aspect-ratio:1;min-width:0;padding:0;border:0;border-radius:7px;background:linear-gradient(145deg,#7a55e0,#3a2590);box-shadow:inset 0 2px 0 #ffffff40,inset 0 -3px 0 #0005;display:flex;align-items:center;justify-content:center;font:900 16px system-ui;color:#fff}
+.hboard.turn .hc.hid{filter:brightness(1.25)}
+.hc.open{background:#1d0f38;box-shadow:inset 0 2px 5px #0009;animation:flip .25s}
+.hc.g0{background:radial-gradient(circle,#1fae7c,#0b3b2d)}
+.hc.g1{background:radial-gradient(circle,#d9468f,#4a1233)}
+.hc.left{background:#3a2a08;opacity:.75}
+.hc.last{outline:2px solid #ffd25a}
+.hc svg{width:82%;height:82%}
+.radar{width:130px;height:130px;margin:16px auto;border-radius:50%;border:2px solid #5dffc055;background:conic-gradient(#5dffc0aa,transparent 30%);animation:rad 1.4s linear infinite}
+@keyframes rad{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.shine::after,.bob,.bulb,.day.now,.halo,.conf{animation:none}}
 </style>
 </head>
 <body>
@@ -221,15 +285,16 @@ const num = n => Number(n).toLocaleString();
 function at(n, x, y, s, extra = '') { return `<g transform="translate(${x} ${y}) scale(${s / 48})" ${extra}>${IL[n]}</g>`; }
 const gemShape = (x, y, s) => at('gem', x, y, s);
 const STARS = [[24,18],[70,96],[120,22],[210,14],[300,30],[338,86],[268,104],[46,58]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1.5 : 2.5}" fill="#fff" opacity=".5"/>`).join('');
+function gemIcon(c) {
+  return `<svg viewBox="0 0 48 48"><path d="M14 8h20l9 11-19 23L5 19z" fill="${c}"/><path d="M14 8h20l-5 11H19z" fill="#fff" fill-opacity=".55"/><path d="M5 19h38M19 19l5 23 5-23" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" fill="none"/></svg>`;
+}
 function scene(k) {
-  const bg = {tap: ['#0fa68a','#3b2a8f'], wheel: ['#ff9a2e','#8a2a8f'], daily: ['#ff4f8b','#6a2bb8'], c4: ['#7b3ff2','#2a1a6e'], five: ['#1f8fff','#3a1f8f'], hunt: ['#00b8a0','#24307a']}[k];
+  const bg = {tap: ['#0fa68a','#3b2a8f'], wheel: ['#ff9a2e','#8a2a8f'], daily: ['#ff4f8b','#6a2bb8'], hunt: ['#00b8a0','#24307a']}[k];
   const art = {
     tap: `<ellipse cx="180" cy="112" rx="90" ry="10" fill="#000" opacity=".25"/><path d="M180 8 222 42 207 108h-54L138 42z" fill="url(#gCrystal)"/><path d="M180 8 138 42h84z" fill="#fff" opacity=".3"/><path d="M180 8 164 42l16 66 16-66z" fill="#fff" opacity=".18"/>` + at('bolt', 88, 36, 46) + at('bolt', 232, 50, 34) + at('coin', 268, 24, 28),
     wheel: at('wheel', 125, 5, 110) + at('coin', 72, 58, 40) + at('coin', 250, 30, 34) + at('coin', 276, 74, 24) + at('star', 92, 16, 24),
     daily: at('gift', 130, 10, 100) + at('coin', 84, 70, 36) + at('coin', 238, 66, 44) + at('star', 100, 18, 26) + at('star', 246, 14, 32),
-    c4: [0,1,2,3].map(i => `<circle cx="${105 + i * 50}" cy="${90 - i * 20}" r="20" fill="#3ddc97"/>`).join(''),
-    five: [0,1,2,3,4].map(i => `<rect x="${70 + i * 46}" y="42" width="36" height="36" rx="8" fill="${i === 4 ? '#ff5d73' : '#3ddc97'}"/>`).join(''),
-    hunt: gemShape(92, 30, 44) + gemShape(160, 40, 44) + gemShape(228, 30, 44)
+    hunt: [0,1,2,3,4,5,6,7].map(i => [0,1,2].map(j => `<rect x="${52 + i * 32}" y="${12 + j * 32}" width="29" height="29" rx="6" fill="#fff" opacity="${(i + j) % 2 ? .13 : .22}"/>`).join('')).join('') + `<g class="bob">${gemShape(112, 20, 58)}${gemShape(196, 46, 46)}</g>` + at('star', 270, 18, 30) + at('coin', 24, 70, 34) + at('coin', 302, 66, 40)
   }[k];
   return `<svg class="art" viewBox="0 0 360 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="bg-${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient></defs><rect width="360" height="120" fill="url(#bg-${k})"/>${STARS}${art}</svg>`;
 }
@@ -239,16 +304,36 @@ function packArt(p) {
   const piles = [[[40,8,40]], [[24,16,38],[58,10,38]], [[14,20,32],[74,20,32],[38,4,44]], [[6,26,28],[86,26,28],[22,10,38],[60,10,38],[40,24,40]]];
   return `<svg width="120" height="68" viewBox="0 0 120 68"><ellipse cx="60" cy="61" rx="${30 + i * 8}" ry="5" fill="#000" opacity=".3"/>${piles[Math.min(i, 3)].map(a => gemShape(...a)).join('')}</svg>`;
 }
-const GAMES = [['tap','tap','tap_d'],['wheel','wheel','wheel_d'],['daily','daily','daily_d'],['c4','c4','c4_d'],['five','five','five_d'],['hunt','hunt','hunt_d']];
-const badge = k => ['c4','five','hunt'].includes(k) ? '<span class="badge">PvP</span>' : '';
+const GAMES = [['hunt','hunt','hunt_d'],['tap','tap','tap_d'],['wheel','wheel','wheel_d'],['daily','daily','daily_d']];
+const prizeOf = k => ({hunt: S.hunt.prize, tap: S.chest_reward, wheel: S.wheel_max, daily: Math.max(...S.daily.amounts)})[k];
+const prizeTag = k => `<span class="prize">${il('coin', 16)}${num(prizeOf(k))}</span>`;
+function confetti(n = 60) {
+  const col = ['#ffd25a', '#ff4fa3', '#5dffc0', '#6c8cff', '#fff'];
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement('i'); e.className = 'conf';
+    e.style.cssText = `left:${Math.random() * 100}vw;background:${col[i % 5]};animation-duration:${1.6 + Math.random() * 1.8}s;animation-delay:${Math.random() * .4}s`;
+    document.body.appendChild(e); setTimeout(() => e.remove(), 4200);
+  }
+}
+function closeWin() { const w = $('#win'); if (w) w.remove(); }
+function showWin(title, amount, good, buttons = '') {
+  closeWin();
+  const w = document.createElement('div'); w.id = 'win'; w.className = 'win' + (good ? '' : ' lose');
+  w.innerHTML = `<div class="box"><div style="display:flex;justify-content:center">${il(good ? 'coin' : 'gem', 84)}</div><h2>${title}</h2>${amount ? `<div class="amt">${amount}</div>` : ''}${buttons}<button class="sec" style="margin:8px 0 0" onclick="closeWin()">${t('close')}</button></div>`;
+  document.body.appendChild(w);
+  if (good) { confetti(); haptic(); }
+}
 
-/* ---------- Onlayn o'yinlar ---------- */
-const PW = {c4: 7, five: 9, hunt: 6};
+/* ---------- Olmos ovi (onlayn) ---------- */
 let P = null;
-function vPvp(g) {
-  timers.forEach(clearInterval); timers = [];
-  const me = P = {g, st: null};
-  $('#view').innerHTML = `${vh(t(g))}<div class="card gcard">${scene(g)}</div><div class="card center"><p>${t(g + '_d')}</p><button class="pri" onclick="pvpJoin()">${ic('play', 18)}${t('find')}</button></div>`;
+function vPvp() {
+  timers.forEach(clearInterval); timers = []; closeWin();
+  const me = P = {st: null}, h = S.hunt;
+  $('#view').innerHTML = `${vh(t('hunt'))}<div class="card gcard shine">${scene('hunt')}</div>
+  <div class="card center"><p style="margin:0">${t('hunt_rules', h.target, h.gems)}</p>
+    <div class="pot"><div><span class="mut">${t('entry')}</span><b>${h.fee}</b></div><div><span class="mut">${t('prize')}</span><b>${h.prize}</b></div><div><span class="mut">${t('games_left')}</span><b>${h.left}</b></div></div>
+    <div class="mut" style="margin-bottom:12px">${t('balance')}: ${num(S.balance)} · ${t('hunt_short', h.min_moves, h.fee * 2)}</div>
+    <button class="pri shine" onclick="pvpJoin()">${ic('play', 18)}${t('find')} · ${h.fee}</button></div>`;
   timers.push(setInterval(async () => {
     if (P !== me || !me.st || me.st.over || me.busy) return;
     me.busy = true;
@@ -256,28 +341,72 @@ function vPvp(g) {
     me.busy = false;
   }, 1500));
 }
-async function pvpJoin() { try { pvpPaint(await api('/pvp/join', {id: P.g})); } catch (e) { fail(e); } }
-async function pvpMove(i) { try { haptic(); pvpPaint(await api('/pvp/move', {score: i})); } catch (e) { fail(e); } }
+async function pvpJoin() {
+  closeWin();
+  const me = P; if (!me || me.joining) return;
+  me.joining = true;
+  try { const r = await api('/pvp/join', {id: 'hunt'}); if (P === me) pvpPaint(r); } catch (e) { fail(e); }
+  me.joining = false;
+}
+async function pvpMove(i) {
+  const me = P, s = me && me.st;
+  if (!s || s.over || s.turn !== s.me || s.board[i] !== -1 || me.moving) return;
+  me.moving = true;
+  try { haptic(); const r = await api('/pvp/move', {score: i}); if (P === me) pvpPaint(r); } catch (e) { fail(e); }
+  me.moving = false;
+}
+async function reloadMe() { try { setS(await api('/me')); } catch (e) {} }
 function pvpPaint(s) {
   if (!P) return;
+  const old = P.st;
+  if (old && old.id && old.id === s.id && s.moves < old.moves) return;  // eskirgan javob
   P.st = s;
-  const head = vh(t(P.g));
-  if (s.status === 'waiting') return void ($('#view').innerHTML = `${head}<div class="card center"><p>${t('searching')}</p></div>`);
-  if (s.status !== 'play') return vPvp(P.g);
-  const info = s.over ? t(s.winner === null ? 'draw' : s.winner === s.me ? 'won' : 'lost') : `${t(s.turn === s.me ? 'my_turn' : 'their_turn')} (${s.left})`;
-  const cells = s.board.map((v, i) => `<button onclick="pvpMove(${i})" style="aspect-ratio:1;padding:0;border:0;border-radius:${s.game === 'c4' ? '50%' : '8px'};font-size:18px;color:#fff;background:${v === -1 ? '#232f66' : v === 2 ? '#10162e' : v === s.me ? '#3ddc97' : '#ff5d73'}">${s.game === 'hunt' && (v === 0 || v === 1) ? '◆' : ''}</button>`).join('');
-  $('#view').innerHTML = `${head}<div class="hud"><span>${esc(s.names[s.me])} ${s.game === 'hunt' ? s.score[s.me] : ''}</span><span>${esc(s.names[1 - s.me])} ${s.game === 'hunt' ? s.score[1 - s.me] : ''}</span></div>
-  <div class="card center"><b>${info}</b></div>
-  <div style="display:grid;grid-template-columns:repeat(${PW[s.game]},1fr);gap:4px">${cells}</div>
-  ${s.over ? `<button class="pri" onclick="pvpJoin()">${t('again')}</button><button class="sec" onclick="watchAd('bonus')">${ic('play', 16)}${t('ad_bonus')}</button>` : ''}`;
+  if (s.status === 'waiting') {
+    if (!$('#radar')) $('#view').innerHTML = `${vh(t('hunt'))}<div class="card center"><div class="radar" id="radar"></div><b>${t('searching')}</b><div class="mut" style="margin-top:6px">${t('fee_later', S.hunt.fee)}</div></div>`;
+    return;
+  }
+  if (s.status !== 'play') return vPvp();
+  const board = $('#hb');
+  if (!board || board.dataset.id !== s.id) {
+    const pl = (i, cls) => `<div class="pl ${cls}" id="pl${i}"><div class="nm">${esc(s.names[i])}</div><b id="sc${i}">0</b></div>`;
+    $('#view').innerHTML = `${vh(t('hunt'))}<div class="vs">${pl(s.me, 'me')}${pl(1 - s.me, 'op')}</div>
+      <div class="center" style="margin-bottom:8px"><b id="info"></b><div class="bar"><i id="tbar"></i></div></div>
+      <div class="hboard" id="hb" data-id="${esc(s.id)}">${s.board.map((v, i) => `<button class="hc hid" onclick="pvpMove(${i})"></button>`).join('')}</div>
+      <div class="mut center" style="margin-top:8px">${t('hint_help', S.hunt.target)}</div><div id="after" style="margin-top:12px"></div>`;
+    reloadMe();
+  }
+  const NUM = ['#7d6aa8', '#6cd4ff', '#5dffc0', '#ffd25a', '#ff8a5a', '#ff5d73', '#ff4fa3', '#fff', '#fff'];
+  [...$('#hb').children].forEach((c, i) => {
+    const v = s.board[i], left = s.reveal.includes(i);
+    const key = `${v}${left ? 'l' : ''}${s.last === i ? '*' : ''}`;
+    if (c.dataset.k === key) return;
+    c.dataset.k = key;
+    const mine = v === s.me;
+    c.className = 'hc ' + (v === -1 ? (left ? 'left' : 'hid') : 'open') + (v === 0 || v === 1 ? (mine ? ' g0' : ' g1') : '') + (s.last === i ? ' last' : '');
+    if (v === 0 || v === 1) c.innerHTML = gemIcon(mine ? '#3ddc97' : '#ff5fa8');
+    else if (left) c.innerHTML = gemIcon('#ffc23d');
+    else { c.textContent = v === 2 ? (s.hints[i] || '·') : ''; c.style.color = v === 2 ? NUM[s.hints[i] || 0] : ''; }
+  });
+  $('#sc0').textContent = s.score[0]; $('#sc1').textContent = s.score[1];
+  [0, 1].forEach(i => $('#pl' + i).classList.toggle('act', !s.over && s.turn === i));
+  $('#hb').classList.toggle('turn', !s.over && s.turn === s.me);
+  const won = s.over && s.winner === s.me;
+  $('#info').textContent = s.over ? t(won ? 'won' : 'lost') : `${t(s.turn === s.me ? 'my_turn' : 'their_turn')} · ${s.left}`;
+  $('#tbar').style.width = (s.over ? 0 : s.left / 30 * 100) + '%';
+  if (s.over && !(old && old.over)) {
+    const again = `<button class="pri" onclick="pvpJoin()">${t('again')} · ${S.hunt.fee}</button>`;
+    $('#after').innerHTML = again + `<div style="height:8px"></div><button class="sec" onclick="watchAd('bonus')">${ic('play', 16)}${t('ad_bonus')}</button>`;
+    reloadMe().then(() => showWin(t(won ? 'won' : 'lost'), won ? '+' + s.reward : '', won, again));
+  }
 }
 
 /* ---------- tarjimalar ---------- */
 const D = {
 en: {
+  close:"Close", entry:"Entry", prize:"Prize", games_left:"Games left", hunt_rules:"Be first to find {0} of {1} gems. A number shows how many gems are around that cell. Found a gem — go again.", hunt_short:"if the game ends early, the winner gets {1} (under {0} moves)", fee_later:"{0} tokens are taken only when an opponent is found", hint_help:"First to {0} gems wins", tap_rank:"Daily tap ranking", rank_players:"Players: {0} · winners: {1}", rank_need:"Prizes start from 5 players ({0}+ taps each)", rank_me:"Your place: {0} · {1} points", rank_end:"Ends in {0}", jackpot:"JACKPOT {0}", combo:"x{0}", chest_taps:"Tap {0} times to open", e_banned:"Your account is blocked", e_hunt_limit:"Today's game limit is reached", h_admin:"From admin", h_taptop:"Tap ranking prize", h_huntfee:"Gem hunt entry", h_huntwin:"Gem hunt prize", h_huntrefund:"Gem hunt refund",
   top_title:"Weekly TOP", top_rules:"Ad = 10 score, online win = 20 (up to 5 a day). At least 10 ads. Prizes on Monday, growing with ads watched",
   ad_energy:"Refill energy (ad)", ad_bonus:"+300 points (ad)", ad_up_tap:"Tap power +1 (ad)", ad_up_emax:"Energy capacity + (ad)", ad_up_regen:"Recharge speed + (ad)",
-  c4:"Four in a row", c4_d:"Line up 4 discs", five:"Five in a row", five_d:"Line up 5 cells", hunt:"Gem hunt", hunt_d:"Take turns, be first to find 4 gems", find:"Find opponent", searching:"Searching…", my_turn:"Your turn", their_turn:"Opponent's turn", won:"You won", lost:"You lost", draw:"Draw", ads_need:"Ads", e_need_ads:"Watch more ads first",
+  c4:"Four in a row", c4_d:"Line up 4 discs", five:"Five in a row", five_d:"Line up 5 cells", hunt:"Gem hunt", hunt_d:"9×9 online duel · win 100 tokens", find:"Find opponent", searching:"Searching…", my_turn:"Your turn", their_turn:"Opponent's turn", won:"You won", lost:"You lost", draw:"Draw", ads_need:"Ads", e_need_ads:"Watch more ads first",
   memory:"Memory", memory_d:"Find all the pairs", memory_hint:"Fewer moves — bigger reward", moves:"Moves: {0}", quiz:"Quick math", quiz_d:"Solve against the clock", quiz_rules:"{0} questions in {1} seconds. At least {2} correct to earn tokens.", catch:"Crystal catch", catch_d:"Catch crystals, avoid bombs", catch_rules:"{0} seconds. Crystal +1, bomb −5. You earn points for upgrades.", start:"Start", again:"Play again", no_reward:"No reward this time", tomorrow:"Come back tomorrow", new_games:"Games", q_memory:"Win a Memory game", q_quiz:"Answer {0} math questions", e_no_game:"Start the game again", e_game_cap:"Daily game limit reached", h_welcome:"Welcome bonus", h_referral:"Friend invited", h_ad:"Ad", h_wheel:"Wheel", h_daily:"Daily bonus", h_top:"Weekly TOP prize", h_chest:"Chest", h_memory:"Memory", h_quiz:"Quick math", h_quest:"Quest", h_achv:"Achievement", h_partner:"Partner task", h_order:"Order",
   home:"Home", games:"Games", tasks:"Tasks", friends:"Friends", settings:"Settings",
   balance:"Your balance", tokens:"tokens", nextpack:"To the first pack", packs:"Game packs", redeem:"Get",
@@ -309,9 +438,10 @@ en: {
   auto_levelup:"Level up", auto_started:"Autoclicker is running for {0} min", e_no_auto:"Unlock the autoclicker first"
 },
 ru: {
+  close:"Закрыть", entry:"Вход", prize:"Приз", games_left:"Игр осталось", hunt_rules:"Первым найдите {0} из {1} алмазов. Цифра показывает, сколько алмазов вокруг клетки. Нашли алмаз — ходите ещё.", hunt_short:"если игра короче {0} ходов, победитель получает {1}", fee_later:"{0} токенов списываются только когда найден соперник", hint_help:"Побеждает тот, кто первым найдёт {0}", tap_rank:"Рейтинг тапалки за день", rank_players:"Участников: {0} · призёров: {1}", rank_need:"Призы от 5 участников (у каждого {0}+ тапов)", rank_me:"Ваше место: {0} · {1} очков", rank_end:"До конца {0}", jackpot:"ДЖЕКПОТ {0}", combo:"x{0}", chest_taps:"Сделайте {0} тапов", e_banned:"Ваш аккаунт заблокирован", e_hunt_limit:"Лимит игр на сегодня исчерпан", h_admin:"От админа", h_taptop:"Приз рейтинга тапалки", h_huntfee:"Вход в охоту", h_huntwin:"Приз за охоту", h_huntrefund:"Возврат за охоту",
   top_title:"ТОП недели", top_rules:"Реклама = 10 очков, победа онлайн = 20 (до 5 в день). Минимум 10 реклам. Призы в понедельник, растут с числом реклам",
   ad_energy:"Восполнить энергию (реклама)", ad_bonus:"+300 очков (реклама)", ad_up_tap:"Сила тапа +1 (реклама)", ad_up_emax:"Запас энергии + (реклама)", ad_up_regen:"Восстановление + (реклама)",
-  c4:"Четыре в ряд", c4_d:"Соберите 4 фишки в ряд", five:"Пять в ряд", five_d:"Соберите 5 клеток в ряд", hunt:"Охота за алмазами", hunt_d:"Открывайте по очереди, первым найдите 4 алмаза", find:"Найти соперника", searching:"Ищем соперника…", my_turn:"Ваш ход", their_turn:"Ход соперника", won:"Вы выиграли", lost:"Вы проиграли", draw:"Ничья", ads_need:"Реклама", e_need_ads:"Сначала посмотрите больше рекламы",
+  c4:"Четыре в ряд", c4_d:"Соберите 4 фишки в ряд", five:"Пять в ряд", five_d:"Соберите 5 клеток в ряд", hunt:"Охота за алмазами", hunt_d:"Онлайн-дуэль 9×9 · приз 100 токенов", find:"Найти соперника", searching:"Ищем соперника…", my_turn:"Ваш ход", their_turn:"Ход соперника", won:"Вы выиграли", lost:"Вы проиграли", draw:"Ничья", ads_need:"Реклама", e_need_ads:"Сначала посмотрите больше рекламы",
   memory:"Память", memory_d:"Найди все пары", memory_hint:"Меньше ходов — больше награда", moves:"Ходы: {0}", quiz:"Быстрый счёт", quiz_d:"Решай на время", quiz_rules:"{0} примеров за {1} секунд. Токены — от {2} правильных.", catch:"Ловец кристаллов", catch_d:"Лови кристаллы, избегай бомб", catch_rules:"{0} секунд. Кристалл +1, бомба −5. Даёт очки для улучшений.", start:"Начать", again:"Ещё раз", no_reward:"В этот раз без награды", tomorrow:"Приходи завтра", new_games:"Игры", q_memory:"Выиграй в «Память»", q_quiz:"Реши {0} примеров", e_no_game:"Начни игру заново", e_game_cap:"Дневной лимит игры исчерпан", h_welcome:"Приветственный бонус", h_referral:"Приглашён друг", h_ad:"Реклама", h_wheel:"Колесо", h_daily:"Ежедневный бонус", h_top:"Приз недельного ТОПа", h_chest:"Сундук", h_memory:"Память", h_quiz:"Быстрый счёт", h_quest:"Задание", h_achv:"Достижение", h_partner:"Задание партнёра", h_order:"Заказ",
   home:"Главная", games:"Игры", tasks:"Задания", friends:"Друзья", settings:"Настройки",
   balance:"Твой баланс", tokens:"токенов", nextpack:"До первого пакета", packs:"Игровые пакеты", redeem:"Получить",
@@ -343,9 +473,10 @@ ru: {
   auto_levelup:"Повысить", auto_started:"Автокликер работает {0} мин", e_no_auto:"Сначала открой автокликер"
 },
 uz: {
+  close:"Yopish", entry:"Kirish", prize:"Mukofot", games_left:"Qolgan o'yin", hunt_rules:"{1} ta olmosdan {0} tasini birinchi toping. Raqam — katak atrofida nechta olmos borligi. Olmos topsangiz, yana yurasiz.", hunt_short:"o'yin {0} yurishdan qisqa bo'lsa, g'olib {1} oladi", fee_later:"{0} token faqat raqib topilganda yechiladi", hint_help:"Birinchi bo'lib {0} ta topgan yutadi", tap_rank:"Tapalka kunlik reytingi", rank_players:"Qatnashchi: {0} · g'olib o'rinlar: {1}", rank_need:"Sovrin 5 qatnashchidan boshlanadi (har biri {0}+ bosish)", rank_me:"O'rningiz: {0} · {1} ball", rank_end:"Tugashiga {0}", jackpot:"JEKPOT {0}", combo:"x{0}", chest_taps:"Sandiq uchun {0} marta bosing", e_banned:"Hisobingiz bloklangan", e_hunt_limit:"Bugungi o'yin limiti tugadi", h_admin:"Admindan", h_taptop:"Tapalka reytingi sovrini", h_huntfee:"Olmos oviga kirish", h_huntwin:"Olmos ovi mukofoti", h_huntrefund:"Olmos ovi qaytarildi",
   top_title:"Haftalik TOP", top_rules:"Reklama = 10 ochko, onlayn g'alaba = 20 ochko (kuniga 5 tagacha). Kamida 10 reklama. Sovrin dushanba kuni beriladi, reklama ko'paysa oshadi",
   ad_energy:"Energiyani to'ldirish (reklama)", ad_bonus:"+300 ball (reklama)", ad_up_tap:"Bosish kuchi +1 (reklama)", ad_up_emax:"Energiya sig'imi + (reklama)", ad_up_regen:"Tiklanish tezligi + (reklama)",
-  c4:"To'rtlik", c4_d:"4 ta toshni bir qatorga tizing", five:"Besh qator", five_d:"5 ta katakni bir qatorga tizing", hunt:"Olmos ovi", hunt_d:"Navbat bilan oching, 4 olmosni birinchi toping", find:"Raqib topish", searching:"Raqib qidirilmoqda…", my_turn:"Sizning navbatingiz", their_turn:"Raqib navbati", won:"Yutdingiz", lost:"Yutqazdingiz", draw:"Durang", ads_need:"Reklama", e_need_ads:"Avval yetarli reklama ko'ring",
+  c4:"To'rtlik", c4_d:"4 ta toshni bir qatorga tizing", five:"Besh qator", five_d:"5 ta katakni bir qatorga tizing", hunt:"Olmos ovi", hunt_d:"9×9 onlayn duel · 100 token yuting", find:"Raqib topish", searching:"Raqib qidirilmoqda…", my_turn:"Sizning navbatingiz", their_turn:"Raqib navbati", won:"Yutdingiz", lost:"Yutqazdingiz", draw:"Durang", ads_need:"Reklama", e_need_ads:"Avval yetarli reklama ko'ring",
   memory:"Xotira", memory_d:"Barcha juftliklarni toping", memory_hint:"Yurish qancha kam bo'lsa, mukofot shuncha katta", moves:"Yurishlar: {0}", quiz:"Tez hisob", quiz_d:"Vaqtga qarshi misol yeching", quiz_rules:"{1} soniyada {0} ta misol. Token olish uchun kamida {2} ta to'g'ri javob.", catch:"Kristall ovi", catch_d:"Kristallni tuting, bombadan qoching", catch_rules:"{0} soniya. Kristall +1, bomba −5. Yaxshilashlar uchun ball beradi.", start:"Boshlash", again:"Yana o'ynash", no_reward:"Bu safar mukofot yo'q", tomorrow:"Ertaga qayting", new_games:"O'yinlar", q_memory:"Xotira o'yinida yuting", q_quiz:"{0} ta misolni to'g'ri yeching", e_no_game:"O'yinni qaytadan boshlang", e_game_cap:"Kunlik o'yin limiti tugadi", h_welcome:"Xush kelibsiz bonusi", h_referral:"Do'st taklifi", h_ad:"Reklama", h_wheel:"G'ildirak", h_daily:"Kunlik bonus", h_top:"Haftalik TOP sovrini", h_chest:"Sandiq", h_memory:"Xotira", h_quiz:"Tez hisob", h_quest:"Topshiriq", h_achv:"Yutuq", h_partner:"Hamkor topshirig'i", h_order:"Buyurtma",
   home:"Bosh sahifa", games:"O'yinlar", tasks:"Topshiriqlar", friends:"Do'stlar", settings:"Sozlamalar",
   balance:"Balansingiz", tokens:"token", nextpack:"Birinchi paketgacha", packs:"O'yin paketlari", redeem:"Olish",
@@ -411,12 +542,12 @@ async function showTop() {
 }
 function render() { renderTab(); if (tab === 'games') $('#main').insertAdjacentHTML('afterbegin', `<button class="pri" onclick="showTop()">${t('top_title')}</button>`); }
 function renderTab() { ({home: rHome, games: rGames, tasks: rTasks, friends: rFriends, settings: rSettings})[tab](); }
-const VIEWS = {tap: vTap, wheel: vWheel, daily: vDaily, c4: () => vPvp('c4'), five: () => vPvp('five'), hunt: () => vPvp('hunt')};
+const VIEWS = {tap: vTap, wheel: vWheel, daily: vDaily, hunt: vPvp};
 function openView(n) { view = n; $('#view').classList.remove('hidden'); VIEWS[n](); }
 function closeView() {
   timers.forEach(clearInterval); timers = []; flushTaps();
   if (P) { api('/pvp/leave', {}).catch(() => {}); P = null; }
-  view = null; $('#view').classList.add('hidden'); $('#view').innerHTML = ''; render();
+  closeWin(); view = null; $('#view').classList.add('hidden'); $('#view').innerHTML = ''; render();
 }
 function refresh() {
   if (view === 'tap') { tapSync(); paintTap(); paintUpg(); }
@@ -431,7 +562,7 @@ function sheet(html) {
 function closeSheet() { const m = $('#modal'); m.classList.add('hidden'); m.innerHTML = ''; m.onclick = null; }
 
 /* ---------- reklama ---------- */
-let adCtl = null;
+let adCtl = null, adBusy = false;
 const CFG = {bot: '', block_id: ''};
 function showAd() {
   const bid = String((S && S.ad.block_id) || CFG.block_id || '');
@@ -457,7 +588,11 @@ async function claimAd(purpose) {
 async function watchAd(purpose) {
   const w = Math.ceil((adReadyAt - Date.now()) / 1000);
   if (w > 0) return toast(t('ad_wait', w));
-  if (!(await showAd())) return;
+  if (adBusy) return;  // reklama ochiq turganda qayta bosish hisobga olinmaydi
+  adBusy = true;
+  let seen = false;
+  try { seen = await showAd(); } finally { adBusy = false; }
+  if (!seen) return;
   try {
     if (view === 'tap') await flushTaps();
     const prev = S.auto.level;
@@ -489,7 +624,7 @@ function rHome() {
     <div class="mut">${nx ? t('to_next', num(nx - S.earned)) : t('max_league')}</div></div></div>
     <div class="bar"><i style="width:${lpct}%"></i></div></div>
   <h3>${t('new_games')}</h3>
-  <div class="strip">${['c4', 'five', 'hunt', 'tap', 'wheel', 'daily'].map(k => `<div class="tile" onclick="go('games');openView('${k}')">${scene(k)}<b>${t(k)}</b></div>`).join('')}</div>
+  <div class="tiles">${['hunt', 'tap', 'wheel', 'daily'].map((k, i) => `<div class="tile ${i ? '' : 'shine'}" onclick="go('games');openView('${k}')">${prizeTag(k)}${scene(k)}<b>${t(k)}</b></div>`).join('')}</div>
   ${adCard('tokens')}
   <h3>${t('packs')}</h3>
   <div class="grid">${S.packs.map(p => `<div class="pack ${esc(p.unit)}"><div class="pi">${packArt(p)}</div>
@@ -512,8 +647,8 @@ async function doRedeem(id) {
 
 /* ---------- o'yinlar ---------- */
 function rGames() {
-  $('#main').innerHTML = `<h3 style="margin-top:0">${t('games')}</h3>` + GAMES.map(([v, a, b]) => `<div class="card gcard" onclick="openView('${v}')">${scene(v)}
-    <div class="row"><div style="flex:1"><b style="font-size:16px">${t(a)}</b><div class="mut">${t(b)}</div></div>${badge(v)}${ic('chev', 20, 'mut')}</div></div>`).join('');
+  $('#main').innerHTML = `<h3 style="margin-top:0">${t('games')}</h3>` + GAMES.map(([v, a, b]) => `<div class="card gcard ${v === 'hunt' ? 'shine' : ''}" onclick="openView('${v}')">${prizeTag(v)}${scene(v)}
+    <div class="row"><div style="flex:1"><b style="font-size:16px">${t(a)}</b><div class="mut">${t(b)}</div></div>${v === 'hunt' ? '<span class="badge">PvP</span>' : ''}${ic('chev', 20, 'mut')}</div></div>`).join('');
 }
 
 /* tapalka */
@@ -521,7 +656,7 @@ function tapSync() {
   const p = S.tap_power;
   L.e = Math.max(0, S.energy - L.pend);
   L.pts = S.points + L.pend * p;
-  L.d = S.tap_points + L.pend * p;
+  L.d = S.tap_count + L.pend;
   L.autoNext = S.auto.next_in;
   L.autoLeft = S.auto.left;
 }
@@ -531,26 +666,53 @@ function vTap() {
   $('#view').innerHTML = `${vh(t('tap'))}
   <div class="card"><div class="mut">${t('points')}</div><b id="pts" style="font-size:30px;display:flex;align-items:center;gap:8px"></b></div>
   <div class="card"><div class="row"><div style="flex:1"><div class="mut">${t('chest_progress')}</div><b id="tp" style="font-size:20px"></b></div>
-    <button id="chest" class="pri" style="width:auto" onclick="claimChest()"></button></div><div class="bar"><i id="pbar"></i></div></div>
-  <div class="tapzone"><div class="halo"></div><button id="tapBtn" class="tapbtn">${CRYSTAL}</button></div>
+    <button id="chest" class="pri" style="width:auto" onclick="claimChest()"></button></div><div class="bar"><i id="pbar"></i></div><div class="mut" style="margin-top:8px">${t('chest_taps', num(S.tap_goal))}</div></div>
+  <div class="tapzone"><div class="halo"></div>
+    <svg class="ringp" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="none" stroke="#ffffff14" stroke-width="3"/><circle id="arc" cx="50" cy="50" r="47" fill="none" stroke="#ffd25a" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/></svg>
+    <button id="tapBtn" class="tapbtn">${CRYSTAL}</button><div id="combo" class="combo"></div></div>
   <div class="card"><div class="row"><span class="mut" style="flex:1">${t('energy')}</span><b id="te"></b></div><div class="bar"><i id="ebar"></i></div>
     <div class="mut" id="tr" style="margin-top:8px"></div></div>
+  <div id="rankbox"></div>
   <h3>${t('upgrades')}</h3><div id="upg"></div>`;
+  loadRank();
+  timers.push(setInterval(() => { if (L.rank && L.rank.left > 0) { L.rank.left--; const e = $('#rleft'); if (e) e.textContent = t('rank_end', fmtH(L.rank.left)); } }, 1000));
   $('#tapBtn').addEventListener('pointerdown', onTap);
   paintTap(); paintUpg();
   timers.push(setInterval(() => { L.e = Math.min(S.energy_max, L.e + S.energy_regen / 4); paintTap(); }, 250));
   timers.push(setInterval(() => { flushTaps(); autoTick(); }, 1000));
-  timers.push(setInterval(resync, 15000));
+  timers.push(setInterval(() => resync().then(loadRank), 15000));
 }
 function onTap(ev) {
   ev.preventDefault();
   if (L.e < 1) return;
   const p = S.tap_power;
-  L.e -= 1; L.pts += p; L.d += p; L.pend++;
+  L.e -= 1; L.pts += p; L.d += 1; L.pend++;
   const f = document.createElement('div'); f.className = 'float'; f.textContent = '+' + p;
   f.style.left = (ev.clientX - 10) + 'px'; f.style.top = (ev.clientY - 30) + 'px';
   document.body.appendChild(f); setTimeout(() => f.remove(), 800);
+  const now = Date.now();
+  L.combo = now - (L.last || 0) < 700 ? (L.combo || 0) + 1 : 1; L.last = now;
+  const cb = $('#combo'); cb.textContent = L.combo >= 5 ? t('combo', L.combo) : '';
+  clearTimeout(L.ct); L.ct = setTimeout(() => { cb.textContent = ''; }, 800);
+  for (let i = 0; i < 3; i++) {
+    const h = document.createElement('i'); h.className = 'shard';
+    h.style.cssText = `left:${ev.clientX}px;top:${ev.clientY}px;background:${['#5dffc0', '#ffd25a', '#ff4fa3'][i]};--x:${Math.random() * 120 - 60}px;--y:${Math.random() * 120 - 60}px`;
+    document.body.appendChild(h); setTimeout(() => h.remove(), 550);
+  }
   haptic(); paintTap();
+}
+const fmtH = n => [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60].map(x => String(x).padStart(2, '0')).join(':');
+async function loadRank() {
+  if (view !== 'tap') return;
+  try {
+    const r = await api('/taptop'); if (view !== 'tap') return;
+    L.rank = r;
+    $('#rankbox').innerHTML = `<div class="card rank"><div class="row">${il('star', 30)}<div style="flex:1"><b>${t('tap_rank')}</b><div class="mut" id="rleft">${t('rank_end', fmtH(r.left))}</div></div></div>
+      <div class="mut" style="margin-top:8px">${r.winners ? t('rank_players', r.players, r.winners) : t('rank_need', r.min_presses)}</div>
+      <div class="prizes">${r.prizes.map((x, i) => `<span>${i + 1}. ${x}</span>`).join('')}</div>
+      ${r.top.map((x, i) => `<div class="lb ${x.me ? 'me' : ''}"><span class="rk r${i < 3 ? i + 1 : 0}">${i + 1}</span>${avatar(x.name, i)}<span class="nm">${esc(x.name)}</span><b>${num(x.score)}</b></div>`).join('')}
+      <div class="mut center">${t('rank_me', r.me.rank || '—', num(r.me.score))}</div></div>`;
+  } catch (e) {}
 }
 const fmtT = n => Math.floor(n / 60) + ':' + String(Math.max(0, n) % 60).padStart(2, '0');
 function autoTick() {
@@ -566,7 +728,8 @@ function paintTap() {
   if (view !== 'tap') return;
   const g = S.tap_goal;
   $('#pts').innerHTML = il('star', 26) + num(Math.floor(L.pts));
-  $('#tp').textContent = Math.floor(Math.min(L.d, g)) + ' / ' + g;
+  $('#tp').textContent = num(Math.min(L.d, g)) + ' / ' + num(g);
+  $('#arc').setAttribute('stroke-dasharray', Math.min(100, L.d / g * 100) + ' 100');
   $('#pbar').style.width = Math.min(100, L.d / g * 100) + '%';
   $('#te').textContent = Math.floor(L.e) + ' / ' + S.energy_max;
   $('#ebar').style.width = (L.e / S.energy_max * 100) + '%';
@@ -626,7 +789,7 @@ async function resync() {
 }
 async function claimChest() {
   await flushTaps();
-  try { setS(await api('/chest', {})); toast('+' + S.chest_reward); tapSync(); paintTap(); } catch (e) { fail(e); }
+  try { setS(await api('/chest', {})); showWin(t('chest_progress'), '+' + S.chest_reward, true); tapSync(); paintTap(); } catch (e) { fail(e); }
 }
 
 /* omad g'ildiragi */
@@ -638,7 +801,7 @@ function wheelPaths(sl) {
     const x0 = c + R * Math.cos(a0), y0 = c + R * Math.sin(a0), x1 = c + R * Math.cos(a1), y1 = c + R * Math.sin(a1);
     o += `<path d="M${c} ${c}L${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}Z" fill="${sl[i] ? WCOL[i % 8] : '#2a3158'}" stroke="#0a0f1f" stroke-width="2"/>`;
     const m = i * 360 / n + 180 / n, am = (m - 90) * Math.PI / 180, tx = c + 100 * Math.cos(am), ty = c + 100 * Math.sin(am);
-    o += `<text x="${tx}" y="${ty}" fill="${sl[i] ? '#fff' : '#8f98bd'}" font-size="${sl[i] >= 100 ? 20 : 24}" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${m} ${tx} ${ty})">${sl[i] || '×'}</text>`;
+    o += `<text x="${tx}" y="${ty}" fill="${sl[i] ? '#fff' : '#8f98bd'}" font-size="${sl[i] >= 1000 ? 16 : sl[i] >= 100 ? 18 : 21}" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${m} ${tx} ${ty})">${sl[i] || '×'}</text>`;
     const dm = (i * 360 / n - 90) * Math.PI / 180;
     o += `<circle cx="${c + 141 * Math.cos(dm)}" cy="${c + 141 * Math.sin(dm)}" r="3" fill="#ffe27a"/>`;
   }
@@ -647,10 +810,11 @@ function wheelPaths(sl) {
 function vWheel() {
   const can = S.free_spin || S.extra_spins > 0;
   $('#view').innerHTML = `${vh(t('wheel'))}
-  <div class="wheelbox"><div class="ring"></div>
+  <div class="jack">★ ${t('jackpot', num(S.wheel_max))} ★</div>
+  <div class="wheelbox"><div class="ring"></div>${Array.from({length: 16}, (_, i) => { const a = i * Math.PI / 8; return `<i class="bulb" style="left:calc(${50 + 52 * Math.cos(a)}% - 4px);top:calc(${50 + 52 * Math.sin(a)}% - 4px);animation-delay:${i % 2 * .5}s"></i>`; }).join('')}
     <svg class="ptr" width="30" height="38" viewBox="0 0 30 38"><path d="M15 36 3 10a13 13 0 1 1 24 0z" fill="url(#gGold)" stroke="#0a0f1f" stroke-width="2"/><circle cx="15" cy="12" r="4" fill="#0a0f1f"/></svg>
     <div class="in"><svg id="wheel" class="w" viewBox="0 0 300 300" style="transform:rotate(${wheelRot}deg)">${wheelPaths(S.wheel_slices)}</svg></div></div>
-  <button class="pri" ${can ? '' : 'disabled'} onclick="doSpin()">${il('wheel', 22)}${S.free_spin ? t('free_spin') : t('spin')}</button>
+  <button class="pri shine" ${can ? '' : 'disabled'} onclick="doSpin()">${il('wheel', 22)}${S.free_spin ? t('free_spin') : t('spin')}</button>
   <div class="mut center" style="margin:10px 0 14px">${t('extra_spins', S.extra_spins)}</div>${adCard('spin')}`;
 }
 async function doSpin() {
@@ -660,9 +824,10 @@ async function doSpin() {
     const mid = r.index * (360 / n) + 180 / n;
     wheelRot += 360 * 5 + (((-mid - wheelRot) % 360) + 360) % 360;
     const w = $('#wheel'); w.style.transition = 'transform 4s cubic-bezier(.17,.67,.12,1)'; w.style.transform = `rotate(${wheelRot}deg)`;
+    const ptr = $('.ptr'); ptr.classList.add('tick'); setTimeout(() => ptr.classList.remove('tick'), 2800);
     await sleep(4200);
-    setS(s); haptic(); toast(r.prize ? t('you_won', r.prize) : t('no_win'));
-    if (view === 'wheel') vWheel();
+    setS(s); haptic();
+    if (view === 'wheel') { vWheel(); if (r.prize) showWin(t('you_won', r.prize), '+' + r.prize, true); else toast(t('no_win')); }
   } catch (e) { fail(e); }
   spinning = false;
 }
@@ -671,14 +836,14 @@ async function doSpin() {
 function vDaily() {
   const d = S.daily, done = d.can_claim ? d.streak % 7 : ((d.streak - 1) % 7) + 1;
   $('#view').innerHTML = `${vh(t('daily'))}
-  <div style="display:flex;justify-content:center;margin:6px 0 16px">${il('gift', 84)}</div>
-  <div class="days">${d.amounts.map((a, i) => `<div class="day ${i < done ? 'done' : ''} ${i === done && d.can_claim ? 'now' : ''}">
+  <div class="bob" style="display:flex;justify-content:center;margin:6px 0 16px">${il('gift', 110)}</div>
+  <div class="days">${d.amounts.map((a, i) => `<div class="day ${i === 6 ? 'last7 shine' : ''} ${i < done ? 'done' : ''} ${i === done && d.can_claim ? 'now' : ''}">
     ${i < done ? `<span class="tick">${ic('check', 16)}</span>` : ''}<div class="mut">${t('day', i + 1)}</div><div class="dc">${il('coin', i === 6 ? 34 : 28)}</div><b>+${a}</b></div>`).join('')}</div>
   <button class="pri" ${d.can_claim ? '' : 'disabled'} onclick="claimDaily()">${d.can_claim ? t('claim') + ' +' + d.next : ic('check', 18) + t('claimed')}</button>`;
 }
 async function claimDaily() {
   const a = S.daily.next;
-  try { setS(await api('/daily', {})); toast('+' + a); vDaily(); } catch (e) { fail(e); }
+  try { setS(await api('/daily', {})); vDaily(); showWin(t('daily'), '+' + a, true); } catch (e) { fail(e); }
 }
 
 /* ---------- topshiriqlar ---------- */
@@ -780,7 +945,7 @@ function landing() {
   try { Object.assign(CFG, await (await fetch('/api/config')).json()); } catch (e) {}
   if (!(tg && tg.initData)) return landing();   // Telegramdan tashqarida: tushunarli sahifa (reklama moderatsiyasi uchun ham)
   try { setS(await api('/me')); lang = S.lang; }
-  catch (e) { $('#main').innerHTML = `<div class="card center" style="margin-top:60px">${t('e_unauthorized')}</div>`; return; }
+  catch (e) { $('#main').innerHTML = `<div class="card center" style="margin-top:60px">${t(e.message === 'banned' ? 'e_banned' : 'e_unauthorized')}</div>`; return; }
   buildNav(); go('home');
 })();
 </script>
@@ -791,26 +956,42 @@ function landing() {
   const btn = document.getElementById('snd');
   let ac, out, timer, step = 0, on = true, paused = false;
   try { on = localStorage.getItem('music') !== '0'; } catch (e) {}
-  const chords = [[261.6,329.6,392,493.9],[220,261.6,329.6,392],[174.6,220,261.6,329.6],[196,246.9,293.7,392]];
+  // 8 ta original sokin kuy: [asosiy nota (MIDI), nota oralig'i (s), 4 akkord, kuy naqshi]
+  const TR = [
+    [60,.9,[0,5,9,7],[0,2,1,3,2]], [62,1.1,[0,7,9,5],[2,1,0,2,3]], [57,1,[0,8,3,10],[0,1,3,2,1]], [65,.8,[0,4,5,7],[3,2,0,1,2]],
+    [55,1.2,[0,5,2,7],[1,3,2,0,1]], [64,.95,[0,9,5,7],[0,3,1,2,0]], [59,1.15,[0,3,8,5],[2,0,3,1,2]], [67,.85,[0,5,7,2],[1,0,2,3,1]]
+  ];
+  const MINOR = {57: 1, 59: 1};
+  let queue = [], cur = null;
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   function note(f, at, len, vol) {
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'sine'; o.frequency.value = f;
-    g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(vol, at + len * .3);
-    g.gain.linearRampToValueAtTime(0, at + len);
-    o.connect(g).connect(out); o.start(at); o.stop(at + len);
+    [[1, 1], [2, .18]].forEach(([h, k]) => {  // yumshoq pianinoga o'xshash tovush
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f * h;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(vol * k, at + .03);
+      g.gain.exponentialRampToValueAtTime(.0001, at + len);
+      o.connect(g).connect(out); o.start(at); o.stop(at + len);
+    });
   }
   function bar() {
-    const ch = chords[step++ % 4], t = ac.currentTime + .05;
-    ch.forEach(f => note(f / 2, t, 5, .05));
-    [0, 1, 2, 3, 2].forEach((i, k) => note(ch[i] * 2, t + k * .8, 1.6, .035));
+    if (step % 8 === 0) {  // har kuy 8 takt, 8 tasi aralashtirib chalinadi
+      if (!queue.length) queue = TR.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      cur = queue.pop();
+    }
+    const [key, gap, prog, pat] = cur, n = step++ % 4, t = ac.currentTime + .05;
+    const third = (MINOR[key] ? [0, 5, 7] : [2, 4, 9]).includes(prog[n]) ? 3 : 4;  // minor yoki major akkord
+    const root = key + prog[n], ch = [root, root + third, root + 7, root + 12];
+    note(hz(root - 12), t, gap * 5, .09);
+    pat.forEach((i, k) => note(hz(ch[i]), t + k * gap, gap * 2.5, .07));
+    timer = setTimeout(bar, gap * pat.length * 1000);
   }
   function play() {
     if (paused) return;
     if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.connect(ac.destination); }
-    ac.resume(); if (!timer) { bar(); timer = setInterval(bar, 4000); }
+    ac.resume(); if (!timer) bar();
   }
-  function stop() { clearInterval(timer); timer = null; if (ac) ac.suspend(); }
+  function stop() { clearTimeout(timer); timer = null; if (ac) ac.suspend(); }
   const paint = () => btn.classList.toggle('off', !on);
   btn.onclick = () => { on = !on; on ? play() : stop(); paint(); try { localStorage.setItem('music', on ? '1' : '0'); } catch (e) {} };
   document.addEventListener('pointerdown', e => { if (on && e.target !== btn) play(); });

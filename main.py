@@ -24,6 +24,8 @@ from urllib.parse import parse_qsl
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (
+    BotCommand,
+    BotCommandScopeChat,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     MenuButtonWebApp,
@@ -56,7 +58,7 @@ if USE_PG:
 # foydalanuvchiga berilgan token qiymati DOIM reklama daromadidan kam bo'lsin.
 WELCOME_BONUS = 20
 REFERRAL_BONUS = 100
-AD_REWARD = 10          # 1 ta reklama ko'rgani uchun token
+AD_REWARD = 30          # 1 ta reklama ko'rgani uchun token
 AD_COOLDOWN = 30        # reklamalar orasidagi minimal soniya
 AD_DAILY_CAP = 20       # kuniga TOKEN beradigan reklamalar (pul chiqimi shunga bog'liq)
 AD_TOTAL_CAP = 60       # kuniga barcha reklamalar (token + g'ildirak + avtokliker)
@@ -75,10 +77,28 @@ AUTO_MAX = 30
 AUTO_INTERVAL = 10
 AUTO_ADS_STEP = 5       # 1-5 daraja: 1 reklama, 6-10: 2 reklama, 11-15: 3 ... 26-30: 6 reklama
 AUTO_RUN_SECONDS = 15 * 60  # avtokliker har yoqilganda 15 daqiqa ishlaydi, keyin 1 reklama bilan qayta yoqiladi
-TAP_GOAL = 1500         # kunlik sandiq uchun kerakli ochko
-CHEST_REWARD = 30
-WHEEL_SLICES = [5, 0, 10, 5, 20, 0, 50, 10]
-WHEEL_WEIGHTS = [24, 20, 16, 24, 6, 20, 1, 16]
+TAP_GOAL = 10000        # kunlik sandiq uchun kerakli BOSISHLAR soni (ball emas)
+CHEST_REWARD = 300
+# G'ildirak: yutuqlar katta, imkoni kichik. Og'irliklar yig'indisi 10000, ya'ni 100 = 1%.
+WHEEL_SLICES  = [0,    5,    50,  0,    10,   200, 0,    20,  5,    100, 0,    1000]
+WHEEL_WEIGHTS = [1600, 1000, 120, 1600, 1000, 10,  1600, 400, 1000, 40,  1629, 1]
+# --- Tapalka kunlik reytingi (har kuni yarim tunda yakunlanadi) ---
+TAP_TOP_MIN_PRESSES = 100   # qatnashchi hisoblanish uchun (bo'sh akkauntlardan himoya)
+TAP_TOP_PRIZES = {          # g'oliblar soni -> sovrinlar
+    1: [300],
+    3: [300, 200, 100],
+    5: [400, 250, 150, 100, 80],
+    10: [500, 300, 200, 120, 100, 80, 70, 60, 50, 40],
+}
+# --- Olmos ovi (onlayn) ---
+HUNT_SIZE = 9               # 9x9
+HUNT_GEMS = 17              # toq son: durang bo'lmaydi
+HUNT_TARGET = HUNT_GEMS // 2 + 1
+HUNT_FEE = 15               # kirish to'lovi
+HUNT_PRIZE = 100            # g'olib mukofoti
+HUNT_MIN_MOVES = 12         # bundan qisqa o'yinda g'olib faqat ikkala to'lovni (30) oladi
+HUNT_DAILY_GAMES = 10       # bir o'yinchi uchun kunlik o'yinlar
+HUNT_PAIR_DAILY = 3         # bir xil ikki o'yinchi uchun (kelishib token yig'ishga qarshi)
 DAILY_BONUS = [10, 15, 20, 25, 30, 40, 60]
 LEAGUES = [0, 2000, 10000, 50000, 200000]  # jami topilgan token bo'yicha ligalar chegarasi
 # --- Yangi o'yinlar (natija serverda tekshiriladi) ---
@@ -143,6 +163,8 @@ dp = Dispatcher()
 # Telegram ID lari 2^31 dan katta bo'lishi mumkin, shuning uchun BIGINT.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS weekly_paid (week TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS tap_paid (day TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS hunt_log (day TEXT, a BIGINT, b BIGINT);
 CREATE TABLE IF NOT EXISTS users (
     user_id BIGINT PRIMARY KEY, username TEXT, first_name TEXT,
     lang TEXT NOT NULL DEFAULT 'en',
@@ -188,6 +210,8 @@ CREATE TABLE IF NOT EXISTS orders (
 # Eski bazalarga yangi ustunlar qo'shiladi (ma'lumotlar saqlanib qoladi).
 MIGRATIONS = [
     ("daily", "wins", "INTEGER NOT NULL DEFAULT 0"),
+    ("daily", "score", "BIGINT NOT NULL DEFAULT 0"),
+    ("users", "banned", "INTEGER NOT NULL DEFAULT 0"),
     ("users", "earned", "BIGINT NOT NULL DEFAULT 0"),
     ("users", "points", "BIGINT NOT NULL DEFAULT 0"),
     ("users", "lvl_tap", "INTEGER NOT NULL DEFAULT 0"),
@@ -417,6 +441,7 @@ def league_of(earned):
 # ------------------------------ Holat (state) ------------------------------
 def build_state(c, uid):
     settle_week(c)
+    settle_tap(c)
     u = get_user(c, uid)
     now = time.time()
     day = day_str()
@@ -425,7 +450,6 @@ def build_state(c, uid):
 
     st = stats(u)
     energy = min(st["emax"], u["energy"] + (now - u["energy_ts"]) * st["regen"])
-    tap_points = u["tap_points"] if u["tap_day"] == day else 0
 
     can_daily = u["last_daily_day"] != day
     streak_now = u["streak"] if u["last_daily_day"] in (day, yday) else 0
@@ -484,7 +508,11 @@ def build_state(c, uid):
         "tap_power": st["power"],
         "upgrades": upgrades,
         "auto": auto,
-        "tap_points": tap_points,
+        "tap_count": d["taps"],
+        "hunt": {"fee": HUNT_FEE, "prize": HUNT_PRIZE, "target": HUNT_TARGET, "size": HUNT_SIZE,
+                 "gems": HUNT_GEMS, "min_moves": HUNT_MIN_MOVES,
+                 "left": max(0, HUNT_DAILY_GAMES - hunt_games(c, uid, day))},
+        "wheel_max": max(WHEEL_SLICES),
         "tap_goal": TAP_GOAL,
         "chest_reward": CHEST_REWARD,
         "chest_claimed": u["chest_day"] == day,
@@ -530,6 +558,8 @@ def auth(x_init_data: str = Header(default="")):
         if not c.execute("SELECT 1 FROM users WHERE user_id = ?", (uid,)).fetchone():
             register(c, uid, user.get("username"), user.get("first_name"),
                      user.get("language_code"), parse_ref(data.get("start_param")))
+        if is_banned(c, uid):
+            raise HTTPException(403, "banned")
     user["id"] = uid
     return user
 
@@ -538,6 +568,7 @@ def auth(x_init_data: str = Header(default="")):
 @asynccontextmanager
 async def lifespan(app):
     init_db()
+    refund_unfinished()
     # Veb-ilova darhol ishga tushadi; Telegram bilan bog'lanish fonda (xato bo'lsa qayta uriniladi).
     # Shunday qilib Telegram API vaqtincha javob bermasa ham sahifa o'chib qolmaydi.
     task = asyncio.create_task(run_bot())
@@ -564,6 +595,13 @@ async def run_bot():
         with suppress(Exception):
             await bot.set_chat_menu_button(
                 menu_button=MenuButtonWebApp(text="Play", web_app=WebAppInfo(url=WEBAPP_URL)))
+    for admin in ADMIN_IDS:
+        with suppress(Exception):
+            await bot.set_my_commands(
+                [BotCommand(command=k, description=v) for k, v in (
+                    ("stats", "Statistika"), ("orders", "Buyurtmalar"), ("done", "Buyurtmani yopish"),
+                    ("addtoken", "Token qo'shish"), ("ban", "Bloklash"), ("unban", "Blokdan chiqarish"))],
+                scope=BotCommandScopeChat(chat_id=admin))
     while True:  # deploy paytida ikki nusxa bir vaqtda ishlasa (Conflict) o'zi tiklanadi
         try:
             await dp.start_polling(bot, handle_signals=False)
@@ -665,7 +703,8 @@ def tap(body: TapIn, user=Depends(auth)):
         )
         if n:
             get_daily(c, uid, day)
-            c.execute("UPDATE daily SET taps = taps + ? WHERE user_id = ? AND day = ?", (n, uid, day))
+            c.execute("UPDATE daily SET taps = taps + ?, score = score + ? WHERE user_id = ? AND day = ?",
+                      (n, gain, uid, day))
         return build_state(c, uid)
 
 
@@ -677,7 +716,7 @@ def chest(user=Depends(auth)):
         day = day_str()
         if u["chest_day"] == day:
             raise HTTPException(400, "already")
-        if (u["tap_points"] if u["tap_day"] == day else 0) < TAP_GOAL:
+        if get_daily(c, uid, day)["taps"] < TAP_GOAL:
             raise HTTPException(400, "not_ready")
         c.execute("UPDATE users SET chest_day = ? WHERE user_id = ?", (day, uid))
         credit(c, uid, CHEST_REWARD, "chest")
@@ -930,7 +969,7 @@ def friends(user=Depends(auth)):
             "WHERE invited_by IS NOT NULL GROUP BY invited_by) t WHERE n > ?", (mine,)).fetchone()["r"] + 1
         top = c.execute(
             "SELECT u.first_name AS name, COUNT(f.user_id) AS n FROM users f "
-            "JOIN users u ON u.user_id = f.invited_by GROUP BY u.user_id "
+            "JOIN users u ON u.user_id = f.invited_by WHERE u.banned = 0 GROUP BY u.user_id "
             "ORDER BY n DESC LIMIT 10").fetchall()
     return {
         "link": f"https://t.me/{BOT_USERNAME}?start=ref_{uid}",
@@ -946,10 +985,10 @@ def top_players(user=Depends(auth)):
     uid = user["id"]
     with tx() as c:
         rows = c.execute(
-            "SELECT user_id, first_name, earned FROM users WHERE earned > 0 "
+            "SELECT user_id, first_name, earned FROM users WHERE earned > 0 AND banned = 0 "
             "ORDER BY earned DESC, user_id LIMIT 20").fetchall()
         mine = c.execute("SELECT earned FROM users WHERE user_id = ?", (uid,)).fetchone()["earned"]
-        rank = c.execute("SELECT COUNT(*) AS r FROM users WHERE earned > ?", (mine,)).fetchone()["r"] + 1
+        rank = c.execute("SELECT COUNT(*) AS r FROM users WHERE banned = 0 AND earned > ?", (mine,)).fetchone()["r"] + 1
     return {
         "top": [{"name": r["first_name"] or "?", "earned": r["earned"], "me": r["user_id"] == uid}
                 for r in rows],
@@ -1013,7 +1052,7 @@ def week_table(c, back=0):
     total = c.execute("SELECT COALESCE(SUM(ads),0) AS n FROM daily WHERE day BETWEEN ? AND ?", days).fetchone()["n"]
     rows = c.execute(
         "SELECT d.user_id, u.first_name, SUM(d.ads) * 10 + SUM(CASE WHEN d.wins > 5 THEN 5 ELSE d.wins END) * 20 AS score"
-        " FROM daily d JOIN users u ON u.user_id = d.user_id WHERE d.day BETWEEN ? AND ?"
+        " FROM daily d JOIN users u ON u.user_id = d.user_id WHERE u.banned = 0 AND d.day BETWEEN ? AND ?"
         " GROUP BY d.user_id, u.first_name HAVING SUM(d.ads) >= ? ORDER BY score DESC, d.user_id",
         (*days, MIN_WEEK_ADS)).fetchall()
     k = 10 if len(rows) >= 40 else 5 if len(rows) >= 20 else 3
@@ -1044,6 +1083,60 @@ def ad_count(c, uid):
     return int(seen) + int(won) // 8
 
 
+# ------------------------------ Tapalka kunlik reytingi ------------------------------
+def tap_winners(players):
+    """5-9 kishi: top 1, 10-19: top 3, 20: top 5, 20 dan ko'p: top 10."""
+    if players > 20:
+        return 10
+    if players == 20:
+        return 5
+    if players >= 10:
+        return 3
+    return 1 if players >= 5 else 0
+
+
+def tap_rows(c, day):
+    return c.execute(
+        "SELECT d.user_id, u.first_name, d.score FROM daily d JOIN users u ON u.user_id = d.user_id"
+        " WHERE d.day = ? AND d.taps >= ? AND d.score > 0 AND u.banned = 0"
+        " ORDER BY d.score DESC, d.user_id",
+        (day, TAP_TOP_MIN_PRESSES)).fetchall()
+
+
+def settle_tap(c):
+    """Tugagan kunlar uchun sovrinlarni bir marta to'laydi (oxirgi 7 kun)."""
+    now = time.time()
+    days = [day_str(now - 86400 * i) for i in range(1, 8)]
+    paid = {r["day"] for r in c.execute("SELECT day FROM tap_paid WHERE day >= ?", (days[-1],)).fetchall()}
+    for day in days:
+        if day in paid:
+            continue
+        if c.execute("INSERT INTO tap_paid (day) VALUES (?) ON CONFLICT DO NOTHING", (day,)).rowcount != 1:
+            continue
+        rows = tap_rows(c, day)
+        for r, prize in zip(rows, TAP_TOP_PRIZES.get(tap_winners(len(rows)), [])):
+            credit(c, r["user_id"], prize, "taptop")
+
+
+@app.get("/api/taptop")
+def taptop(user=Depends(auth)):
+    uid, day = user["id"], day_str()
+    with tx() as c:
+        settle_tap(c)
+        rows = tap_rows(c, day)
+        d = get_daily(c, uid, day)
+    k = tap_winners(len(rows))
+    rank = next((i for i, r in enumerate(rows, 1) if r["user_id"] == uid), None)
+    return {
+        "players": len(rows), "winners": k, "prizes": TAP_TOP_PRIZES.get(k, []),
+        "top": [{"name": r["first_name"] or "?", "score": int(r["score"]), "me": r["user_id"] == uid}
+                for r in rows[:10]],
+        "me": {"rank": rank, "score": int(d["score"]), "presses": d["taps"]},
+        "min_presses": TAP_TOP_MIN_PRESSES,
+        "left": int(86400 - (time.time() + TZ_OFFSET) % 86400),
+    }
+
+
 @app.get("/api/weekly")
 def weekly(user=Depends(auth)):
     with tx() as c:
@@ -1052,64 +1145,154 @@ def weekly(user=Depends(auth)):
                                    "me": r["user_id"] == user["id"]} for r, pr in top]}
 
 
-# --------------------------- Onlayn o'yinlar ---------------------------
-# Xotirada saqlanadi: server bitta jarayonda ishlashi kerak, qayta ishga tushsa o'yinlar o'chadi.
-PVP = {"c4": (7, 6, 4), "five": (9, 9, 5), "hunt": (6, 6, 0)}  # eni, bo'yi, qator uzunligi
+# --------------------------- Olmos ovi (onlayn) ---------------------------
+# O'yin holati xotirada (server bitta jarayonda ishlashi kerak). Kirish to'lovi games jadvalida
+# belgilanadi: server qayta ishga tushsa, tugamagan o'yinlar to'lovi qaytariladi.
 TURN_SECONDS, WIN_POINTS = 30, 50
 pvp_lock = threading.Lock()
-waiting, matches = {}, {}  # waiting: o'yin -> (uid, ism, vaqt); matches: uid -> o'yin
+waiting, matches = {}, {}  # waiting: uid -> (ism, vaqt); matches: uid -> o'yin
+
+
+def hunt_games(c, uid, day):
+    return c.execute("SELECT COUNT(*) AS n FROM hunt_log WHERE day = ? AND (a = ? OR b = ?)",
+                     (day, uid, uid)).fetchone()["n"]
+
+
+def refund(c, uid, amount):
+    """To'lovni qaytaradi (earned ga qo'shilmaydi)."""
+    c.execute("UPDATE users SET balance = balance + ? WHERE user_id = ?", (amount, uid))
+    c.execute("INSERT INTO ledger (user_id, delta, reason, ts) VALUES (?,?,?,?)",
+              (uid, amount, "huntrefund", time.time()))
+
+
+def refund_unfinished():
+    with tx() as c:
+        for r in c.execute("SELECT user_id, state FROM games WHERE game = 'hunt'").fetchall():
+            refund(c, r["user_id"], json.loads(r["state"]))
+        c.execute("DELETE FROM games WHERE game = 'hunt'")
+
+
+def start_match(a, b):
+    """Ikkala o'yinchidan to'lov oladi. Bitta tranzaksiya: yoki ikkalasi to'laydi, yoki hech kim.
+    O'yin boshlana olmasa sababini qaytaradi: (uid, xato)."""
+    day = day_str()
+    with tx() as c:
+        for uid in (a, b):
+            u = get_user(c, uid)
+            if u["banned"]:
+                return uid, "banned"
+            if u["balance"] < HUNT_FEE:
+                return uid, "not_enough"
+            if hunt_games(c, uid, day) >= HUNT_DAILY_GAMES:
+                return uid, "hunt_limit"
+        pair = c.execute("SELECT COUNT(*) AS n FROM hunt_log WHERE day = ? AND ((a = ? AND b = ?) OR (a = ? AND b = ?))",
+                         (day, a, b, b, a)).fetchone()["n"]
+        if pair >= HUNT_PAIR_DAILY:
+            return None, "pair"
+        for uid in (a, b):
+            credit(c, uid, -HUNT_FEE, "huntfee")
+            save_game(c, uid, "hunt", HUNT_FEE)
+        c.execute("INSERT INTO hunt_log (day, a, b) VALUES (?,?,?)", (day, a, b))
+    return None
 
 
 def finish(m, winner):
-    m["over"], m["winner"] = True, winner
-    if winner is not None and m["moves"] >= 6:
-        with tx() as c:
-            c.execute("UPDATE users SET points = points + ? WHERE user_id = ?", (WIN_POINTS, m["p"][winner]))
-            get_daily(c, m["p"][winner], day_str())
-            c.execute("UPDATE daily SET wins = wins + 1 WHERE user_id = ? AND day = ?", (m["p"][winner], day_str()))
+    if m["over"]:
+        return
+    w = m["p"][winner]
+    full = m["moves"] >= HUNT_MIN_MOVES
+    reward = HUNT_PRIZE if full else HUNT_FEE * 2
+    with tx() as c:
+        for uid in m["p"]:
+            drop_game(c, uid, "hunt")
+        if not get_user(c, w, settle=False)["banned"]:
+            credit(c, w, reward, "huntwin")
+            if full:
+                day = day_str()
+                c.execute("UPDATE users SET points = points + ? WHERE user_id = ?", (WIN_POINTS, w))
+                get_daily(c, w, day)
+                c.execute("UPDATE daily SET wins = wins + 1 WHERE user_id = ? AND day = ?", (w, day))
+    m["over"], m["winner"], m["reward"] = True, winner, reward
+
+
+def neighbors(i):
+    x, y = i % HUNT_SIZE, i // HUNT_SIZE
+    return [b * HUNT_SIZE + a
+            for a in range(max(0, x - 1), min(HUNT_SIZE, x + 2))
+            for b in range(max(0, y - 1), min(HUNT_SIZE, y + 2)) if (a, b) != (x, y)]
 
 
 def view_match(uid):
     m = matches.get(uid)
     if not m:
-        return {"status": "waiting" if any(w[0] == uid for w in waiting.values()) else "none"}
+        return {"status": "waiting" if uid in waiting else "none"}
     if not m["over"] and time.time() > m["until"]:
         finish(m, 1 - m["turn"])
     me = m["p"].index(uid)
-    return {"status": "play", "game": m["game"], "board": m["board"], "me": me, "turn": m["turn"],
-            "names": m["names"], "score": m["score"], "over": m["over"], "winner": m["winner"],
+    b = m["board"]
+    return {"status": "play", "id": m["id"], "board": b, "me": me, "turn": m["turn"],
+            # bo'sh katakdagi raqam: atrofida nechta olmos borligi
+            "hints": [sum(k in m["gems"] for k in neighbors(i)) if v == 2 else None for i, v in enumerate(b)],
+            "reveal": [i for i in m["gems"] if b[i] == -1] if m["over"] else [],
+            "last": m["last"], "names": m["names"], "score": m["score"], "moves": m["moves"],
+            "over": m["over"], "winner": m["winner"], "reward": m["reward"],
             "left": max(0, int(m["until"] - time.time()))}
 
 
 def leave(uid):
-    for g in [g for g, w in waiting.items() if w[0] == uid]:
-        del waiting[g]
-    m = matches.pop(uid, None)
-    if m and not m["over"]:
+    waiting.pop(uid, None)
+    m = matches.get(uid)
+    if m:
         finish(m, 1 - m["p"].index(uid))
+        matches.pop(uid, None)
+
+
+def sweep():
+    """Ikkala o'yinchi ham chiqib ketgan o'yinlarni yakunlaydi."""
+    now = time.time()
+    for uid, m in list(matches.items()):
+        if not m["over"] and now > m["until"]:
+            finish(m, 1 - m["turn"])
+        if now - m["until"] > 600:
+            matches.pop(uid, None)
+    for uid, w in list(waiting.items()):
+        if now - w[1] >= 6:
+            del waiting[uid]
 
 
 @app.post("/api/pvp/join")
 def pvp_join(body: IdIn, user=Depends(auth)):
-    game, uid, now = body.id, user["id"], time.time()
-    if game not in PVP:
+    uid, now = user["id"], time.time()
+    if body.id != "hunt":
         raise HTTPException(404, "generic")
     with pvp_lock:
         leave(uid)
-        for k in [k for k, m in matches.items() if now - m["until"] > 600]:
-            del matches[k]
-        other = waiting.get(game)
+        sweep()
+        with tx() as c:
+            if get_user(c, uid)["balance"] < HUNT_FEE:
+                raise HTTPException(400, "not_enough")
+            if hunt_games(c, uid, day_str()) >= HUNT_DAILY_GAMES:
+                raise HTTPException(400, "hunt_limit")
         name = (user.get("first_name") or "?")[:20]
-        if other and now - other[2] < 6:
-            del waiting[game]
-            w, ht, _ = PVP[game]
-            m = {"game": game, "p": [other[0], uid], "names": [other[1], name], "turn": 0,
-                 "board": [-1] * (w * ht), "score": [0, 0], "moves": 0, "over": False,
-                 "winner": None, "until": now + TURN_SECONDS,
-                 "gems": set(rng.sample(range(w * ht), 7)) if game == "hunt" else set()}
-            matches[other[0]] = matches[uid] = m
+        for other, (other_name, _) in list(waiting.items()):
+            err = start_match(other, uid)
+            if err:
+                bad, code = err
+                if bad == uid:
+                    raise HTTPException(400, code)
+                if bad == other:
+                    del waiting[other]
+                continue
+            del waiting[other]
+            size = HUNT_SIZE * HUNT_SIZE
+            m = {"id": f"{now:.3f}-{other}", "p": [other, uid], "names": [other_name, name],
+                 "turn": rng.randrange(2), "board": [-1] * size, "score": [0, 0], "moves": 0,
+                 "over": False, "winner": None, "reward": 0, "last": None,
+                 "until": now + TURN_SECONDS, "gems": set(rng.sample(range(size), HUNT_GEMS))}
+            matches[other] = matches[uid] = m
+            break
         else:
-            waiting[game] = (uid, name, now)
+            waiting[uid] = (name, now)
         return view_match(uid)
 
 
@@ -1117,9 +1300,8 @@ def pvp_join(body: IdIn, user=Depends(auth)):
 def pvp_state(user=Depends(auth)):
     uid = user["id"]
     with pvp_lock:
-        for g, w in list(waiting.items()):
-            if w[0] == uid:
-                waiting[g] = (uid, w[1], time.time())
+        if uid in waiting:
+            waiting[uid] = (waiting[uid][0], time.time())
         return view_match(uid)
 
 
@@ -1131,38 +1313,18 @@ def pvp_move(body: ScoreIn, user=Depends(auth)):
         if st["status"] != "play" or st["over"] or st["me"] != st["turn"]:
             return st
         m, me = matches[uid], st["me"]
-        w, ht, need = PVP[m["game"]]
         b = m["board"]
-        if not 0 <= i < len(b):
-            return st
-        if m["game"] == "c4":  # tosh ustunning eng pastiga tushadi
-            i = next((k for k in range(i % w + w * (ht - 1), -1, -w) if b[k] == -1), i)
-        if b[i] != -1:
+        if not 0 <= i < len(b) or b[i] != -1:
             return st
         m["moves"] += 1
-        keep = False
-        if m["game"] == "hunt":
-            keep = i in m["gems"]
-            b[i] = me if keep else 2
-            m["score"][me] += keep
-            if m["score"][me] >= 4:
-                finish(m, me)
+        m["last"] = i
+        hit = i in m["gems"]
+        b[i] = me if hit else 2
+        m["score"][me] += hit
+        if m["score"][me] >= HUNT_TARGET:
+            finish(m, me)
         else:
-            b[i] = me
-            x, y = i % w, i // w
-            for dx, dy in ((1, 0), (0, 1), (1, 1), (1, -1)):
-                n = 1
-                for s in (1, -1):
-                    a, c = x + dx * s, y + dy * s
-                    while 0 <= a < w and 0 <= c < ht and b[c * w + a] == me:
-                        n, a, c = n + 1, a + dx * s, c + dy * s
-                if n >= need:
-                    finish(m, me)
-                    break
-            if not m["over"] and -1 not in b:
-                finish(m, None)
-        if not m["over"]:
-            m["turn"] = me if keep else 1 - me
+            m["turn"] = me if hit else 1 - me
             m["until"] = time.time() + TURN_SECONDS
         return view_match(uid)
 
@@ -1194,12 +1356,111 @@ def webapp_kb():
 async def cmd_start(message: Message, command: CommandObject):
     u = message.from_user
     with tx() as c:
+        if is_banned(c, u.id):
+            await message.answer("⛔️ Siz bloklangansiz.")
+            return
         _, inviter = register(c, u.id, u.username, u.first_name, u.language_code,
                               parse_ref(command.args))
     if inviter:
         with suppress(Exception):
             await bot.send_message(inviter, f"👥 +{REFERRAL_BONUS}")
     await message.answer(WELCOME[lang_of(u.language_code)], reply_markup=webapp_kb())
+
+
+def is_banned(c, uid):
+    r = c.execute("SELECT banned FROM users WHERE user_id = ?", (uid,)).fetchone()
+    return bool(r and r["banned"])
+
+
+def find_user(c, ref):
+    """ID yoki @username bo'yicha foydalanuvchi."""
+    if ref.isdigit():
+        return c.execute("SELECT * FROM users WHERE user_id = ?" + LOCK, (int(ref),)).fetchone()
+    return c.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)" + LOCK,
+                     (ref.lstrip("@"),)).fetchone()
+
+
+@dp.message(Command("addtoken"))
+async def cmd_addtoken(message: Message, command: CommandObject):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    args = (command.args or "").split()
+    if len(args) != 2 or not re.fullmatch(r"-?[0-9]{1,9}", args[1]) or int(args[1]) == 0:
+        await message.answer("Foydalanish: /addtoken <id yoki @username> <miqdor>\n"
+                             "Ayirish uchun manfiy son: /addtoken 123456 -50")
+        return
+    amount = int(args[1])
+    with tx() as c:
+        u = find_user(c, args[0])
+        if u:
+            amount = max(amount, -u["balance"])  # balans manfiy bo'lmaydi
+            credit(c, u["user_id"], amount, "admin")
+    if not u:
+        await message.answer("Foydalanuvchi topilmadi.")
+        return
+    await message.answer(f"✅ {u['user_id']}: {amount:+} token. Balans: {u['balance'] + amount}")
+    if amount > 0:
+        with suppress(Exception):
+            await bot.send_message(u["user_id"], f"🎁 +{amount} token")
+
+
+@dp.message(Command("stats"))
+async def cmd_stats(message: Message):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    now = time.time()
+    day = day_str()
+    midnight = now - (now + TZ_OFFSET) % 86400
+    with tx() as c:
+        def one(sql, *a):
+            return int(c.execute(sql, a).fetchone()["n"])
+        lines = [
+            "📊 Statistika",
+            f"👥 Jami foydalanuvchi: {one('SELECT COUNT(*) AS n FROM users')}",
+            f"🆕 Bugun qo'shilgan: {one('SELECT COUNT(*) AS n FROM users WHERE created_at >= ?', midnight)}",
+            f"🔥 Bugun faol: {one('SELECT COUNT(*) AS n FROM daily WHERE day = ?', day)}",
+            f"⛔️ Bloklangan: {one('SELECT COUNT(*) AS n FROM users WHERE banned = 1')}",
+            f"📺 Reklama bugun: {one('SELECT COALESCE(SUM(ads),0) AS n FROM daily WHERE day = ?', day)}",
+            f"📺 Reklama jami: {one('SELECT COALESCE(SUM(ads),0) AS n FROM daily')}",
+            f"💰 Balanslardagi token: {one('SELECT COALESCE(SUM(balance),0) AS n FROM users')}",
+            f"🎮 Olmos ovi bugun: {one('SELECT COUNT(*) AS n FROM hunt_log WHERE day = ?', day)}",
+            f"🧾 Buyurtmalar: kutilmoqda {one('SELECT COUNT(*) AS n FROM orders WHERE status = ?', 'pending')}, "
+            f"bajarilgan {one('SELECT COUNT(*) AS n FROM orders WHERE status = ?', 'done')}",
+        ]
+    await message.answer("\n".join(lines))
+
+
+async def set_ban(message: Message, command: CommandObject, banned: int):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    ref = (command.args or "").strip()
+    if not ref or " " in ref:
+        await message.answer(f"Foydalanish: /{'ban' if banned else 'unban'} <id yoki @username>")
+        return
+    with tx() as c:
+        u = find_user(c, ref)
+        if u and not (banned and u["user_id"] in ADMIN_IDS):
+            c.execute("UPDATE users SET banned = ? WHERE user_id = ?", (banned, u["user_id"]))
+    if not u:
+        await message.answer("Foydalanuvchi topilmadi.")
+        return
+    if banned and u["user_id"] in ADMIN_IDS:
+        await message.answer("Adminni bloklab bo'lmaydi.")
+        return
+    if banned:
+        with pvp_lock:
+            leave(u["user_id"])
+    await message.answer(f"{'⛔️ Bloklandi' if banned else '✅ Blokdan chiqarildi'}: {u['user_id']}")
+
+
+@dp.message(Command("ban"))
+async def cmd_ban(message: Message, command: CommandObject):
+    await set_ban(message, command, 1)
+
+
+@dp.message(Command("unban"))
+async def cmd_unban(message: Message, command: CommandObject):
+    await set_ban(message, command, 0)
 
 
 @dp.message(Command("orders"))
