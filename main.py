@@ -16,6 +16,7 @@ import os
 import random
 import re
 import sqlite3
+import threading
 import time
 from contextlib import asynccontextmanager, contextmanager, suppress
 from urllib.parse import parse_qsl
@@ -102,8 +103,6 @@ QUESTS = [
     {"id": "upgrade", "type": "upgrade", "field": "upgrades", "goal": 1, "reward": 15},
     {"id": "ads", "type": "ads", "field": "ads", "goal": 3, "reward": 20},
     {"id": "ads8", "type": "ads", "field": "ads", "goal": 8, "reward": 40},
-    {"id": "memory", "type": "memory", "field": "mem_wins", "goal": 1, "reward": 10},
-    {"id": "quiz", "type": "quiz", "field": "quiz_ok", "goal": 15, "reward": 15},
 ]
 # Yutuqlar (bir marta olinadi, doimiy)
 ACHIEVEMENTS = [
@@ -118,10 +117,10 @@ ACHIEVEMENTS = [
 ]
 # Narxlar shartli: haqiqiy reklama daromadingizga qarab o'zgartiring.
 PACKS = [
-    {"id": "ff100", "game": "Free Fire", "title": "100", "unit": "gem", "cost": 2500},
-    {"id": "ff310", "game": "Free Fire", "title": "310", "unit": "gem", "cost": 7000},
-    {"id": "ff520", "game": "Free Fire", "title": "520", "unit": "gem", "cost": 11500},
-    {"id": "ff1060", "game": "Free Fire", "title": "1060", "unit": "gem", "cost": 23000},
+    {"id": "ff100", "game": "Free Fire", "title": "100", "unit": "gem", "cost": 25000},
+    {"id": "ff310", "game": "Free Fire", "title": "310", "unit": "gem", "cost": 70000},
+    {"id": "ff520", "game": "Free Fire", "title": "520", "unit": "gem", "cost": 115000},
+    {"id": "ff1060", "game": "Free Fire", "title": "1060", "unit": "gem", "cost": 230000},
 ]
 # Hamkor topshiriqlari (kanalga obuna). Bot kanalda ADMIN bo'lishi shart.
 PARTNER_TASKS = [
@@ -142,6 +141,7 @@ dp = Dispatcher()
 
 # Telegram ID lari 2^31 dan katta bo'lishi mumkin, shuning uchun BIGINT.
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS weekly_paid (week TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS users (
     user_id BIGINT PRIMARY KEY, username TEXT, first_name TEXT,
     lang TEXT NOT NULL DEFAULT 'en',
@@ -186,6 +186,7 @@ CREATE TABLE IF NOT EXISTS orders (
 """
 # Eski bazalarga yangi ustunlar qo'shiladi (ma'lumotlar saqlanib qoladi).
 MIGRATIONS = [
+    ("daily", "wins", "INTEGER NOT NULL DEFAULT 0"),
     ("users", "earned", "BIGINT NOT NULL DEFAULT 0"),
     ("users", "points", "BIGINT NOT NULL DEFAULT 0"),
     ("users", "lvl_tap", "INTEGER NOT NULL DEFAULT 0"),
@@ -414,6 +415,7 @@ def league_of(earned):
 
 # ------------------------------ Holat (state) ------------------------------
 def build_state(c, uid):
+    settle_week(c)
     u = get_user(c, uid)
     now = time.time()
     day = day_str()
@@ -494,12 +496,7 @@ def build_state(c, uid):
                "left_total": max(0, AD_TOTAL_CAP - d["ads"]),
                "cooldown": max(0, int(AD_COOLDOWN - (now - u["last_ad_ts"]))),
                "block_id": AD_BLOCK_ID},
-        "games": {
-            "memory": {"left": max(0, MEMORY_DAILY - d["mem_wins"]), "max": MEMORY_DAILY},
-            "quiz": {"left": max(0, QUIZ_DAILY - d["quiz_rounds"]), "max": QUIZ_DAILY},
-            "catch": {"left": max(0, CATCH_DAILY - d["catch_plays"]), "max": CATCH_DAILY,
-                      "seconds": CATCH_SECONDS},
-        },
+        "ads_total": ad_count(c, uid),
         "quests": quests,
         "achievements": achievements,
         "partners": partners,
@@ -731,7 +728,8 @@ def ad_reward(body: AdIn, user=Depends(auth)):
     """DIQQAT: hozir mijoz "reklama ko'rdim" deganiga ishonadi (kuniga limit va pauza bilan).
     Haqiqiy ishga tushirishdan oldin reklama tarmog'ining server-to-server (callback)
     tasdig'ini ulang, aks holda foydalanuvchilar soxta so'rov yuborishi mumkin."""
-    if body.purpose not in ("tokens", "spin", "auto", "autorun"):
+    if body.purpose not in ("tokens", "spin", "auto", "autorun", "energy", "bonus",
+                            "up_tap", "up_emax", "up_regen"):
         raise HTTPException(400, "generic")
     uid = user["id"]
     with tx() as c:
@@ -747,6 +745,9 @@ def ad_reward(body: AdIn, user=Depends(auth)):
             raise HTTPException(400, "max_level")
         if body.purpose == "autorun" and u["auto_level"] < 1:
             raise HTTPException(400, "no_auto")
+        up = UPGRADES.get(body.purpose[3:]) if body.purpose.startswith("up_") else None
+        if up and u[up["field"]] >= up["max"]:
+            raise HTTPException(400, "max_level")
         if now - u["last_ad_ts"] < AD_COOLDOWN:
             raise HTTPException(400, "cooldown")
         c.execute("UPDATE users SET last_ad_ts = ? WHERE user_id = ?", (now, uid))
@@ -754,6 +755,18 @@ def ad_reward(body: AdIn, user=Depends(auth)):
         if body.purpose == "tokens":
             c.execute("UPDATE daily SET token_ads = token_ads + 1 WHERE user_id = ? AND day = ?", (uid, day))
             credit(c, uid, AD_REWARD, "ad")
+        elif up or body.purpose == "energy":
+            sts = stats(u)
+            energy = min(sts["emax"], u["energy"] + (now - u["energy_ts"]) * sts["regen"])
+            if body.purpose == "energy":
+                energy = sts["emax"]
+            c.execute("UPDATE users SET energy = ?, energy_ts = ? WHERE user_id = ?", (energy, now, uid))
+            if up:
+                f = up["field"]
+                c.execute(f"UPDATE users SET {f} = {f} + 1 WHERE user_id = ?", (uid,))
+                c.execute("UPDATE daily SET upgrades = upgrades + 1 WHERE user_id = ? AND day = ?", (uid, day))
+        elif body.purpose == "bonus":  # faqat ball (pul chiqimi yo'q)
+            c.execute("UPDATE users SET points = points + 300 WHERE user_id = ?", (uid,))
         elif body.purpose == "spin":
             c.execute("UPDATE users SET extra_spins = extra_spins + 1 WHERE user_id = ?", (uid,))
         elif body.purpose == "autorun":
@@ -873,6 +886,10 @@ async def redeem(body: RedeemIn, user=Depends(auth)):
     with tx() as c:
         if get_user(c, uid)["balance"] < pack["cost"]:
             raise HTTPException(400, "not_enough")
+        # har 8 token narxga kamida 1 ta reklama: zarar qilmaslik sharti
+        used = c.execute("SELECT COALESCE(SUM(cost),0) AS n FROM orders WHERE user_id = ?", (uid,)).fetchone()["n"]
+        if ad_count(c, uid) < (int(used) + pack["cost"]) // 8:
+            raise HTTPException(400, "need_ads")
         credit(c, uid, -pack["cost"], "order:" + pack["id"])
         oid = c.execute(
             "INSERT INTO orders (user_id, pack_id, player_id, cost, ts) VALUES (?,?,?,?,?) RETURNING id",
@@ -960,145 +977,185 @@ def drop_game(c, uid, game):
     c.execute("DELETE FROM games WHERE user_id = ? AND game = ?", (uid, game))
 
 
-@app.post("/api/memory/start")
-def memory_start(user=Depends(auth)):
-    uid = user["id"]
-    cards = list(range(MEMORY_PAIRS)) * 2
-    rng.shuffle(cards)
-    with tx() as c:
-        get_user(c, uid)  # qatorni qulflaydi
-        save_game(c, uid, "memory", {"cards": cards, "found": [], "first": None, "moves": 0})
-    return {"size": len(cards)}
+# ------------------------------ Haftalik TOP ------------------------------
+# Sovrin jamg'armasi haftada ko'rilgan reklamaga bog'liq: har reklamaga 4 token.
+# Paket sharti (8 token = 1 reklama) bilan birga chiqim daromaddan oshmaydi (CPM >= 0.5, 100 gem ~ $1).
+TOKENS_PER_AD_POOL = 4
+TOP1_MAX = 17500        # 100 gem paketining 70%
+MIN_WEEK_ADS = 10       # reytingda qatnashish uchun
+SHARES = {3: [60, 25, 15], 5: [50, 20, 12, 10, 8], 10: [40, 15, 10, 8, 7, 6, 5, 4, 3, 2]}
 
 
-@app.post("/api/memory/flip")
-def memory_flip(body: FlipIn, user=Depends(auth)):
-    uid = user["id"]
+def week_days(back=0):
+    now = time.time() + TZ_OFFSET
+    monday = now - time.gmtime(now).tm_wday * 86400 - back * 7 * 86400
+    return [time.strftime("%Y-%m-%d", time.gmtime(monday + i * 86400)) for i in (0, 6)]
+
+
+def week_table(c, back=0):
+    days = week_days(back)
+    total = c.execute("SELECT COALESCE(SUM(ads),0) AS n FROM daily WHERE day BETWEEN ? AND ?", days).fetchone()["n"]
+    rows = c.execute(
+        "SELECT d.user_id, u.first_name, SUM(d.ads) * 10 + SUM(CASE WHEN d.wins > 5 THEN 5 ELSE d.wins END) * 20 AS score"
+        " FROM daily d JOIN users u ON u.user_id = d.user_id WHERE d.day BETWEEN ? AND ?"
+        " GROUP BY d.user_id, u.first_name HAVING SUM(d.ads) >= ? ORDER BY score DESC, d.user_id",
+        (*days, MIN_WEEK_ADS)).fetchall()
+    k = 10 if len(rows) >= 40 else 5 if len(rows) >= 20 else 3
+    shares = SHARES[k]
+    pool = min(total * TOKENS_PER_AD_POOL, TOP1_MAX * 100 // shares[0])
+    top = [(r, pool * s // 100) for r, s in zip(rows, shares)]
+    return days[0], len(rows), top
+
+
+def settle_week(c):
+    # Arzon tekshiruv birinchi: o'tgan hafta allaqachon to'langan bo'lsa og'ir hisob-kitob qilinmaydi
+    # (bu funksiya har bir so'rovda chaqiriladi).
+    if c.execute("SELECT 1 FROM weekly_paid WHERE week = ?", (week_days(1)[0],)).fetchone():
+        return
+    week, _, top = week_table(c, back=1)
+    if c.execute("INSERT INTO weekly_paid (week) VALUES (?) ON CONFLICT DO NOTHING", (week,)).rowcount != 1:
+        return
+    for r, prize in top:
+        if prize:
+            credit(c, r["user_id"], prize, "top")
+
+
+def ad_count(c, uid):
+    """Ko'rilgan reklamalar + TOP sovrini (sovrin tokeniga reklama sharti qo'yilmaydi)."""
+    seen = c.execute("SELECT COALESCE(SUM(ads),0) AS n FROM daily WHERE user_id = ?", (uid,)).fetchone()["n"]
+    won = c.execute("SELECT COALESCE(SUM(delta),0) AS n FROM ledger WHERE user_id = ? AND reason = 'top'",
+                    (uid,)).fetchone()["n"]
+    return int(seen) + int(won) // 8
+
+
+@app.get("/api/weekly")
+def weekly(user=Depends(auth)):
     with tx() as c:
-        get_user(c, uid)
-        g = load_game(c, uid, "memory")
-        i = body.index
-        if not 0 <= i < len(g["cards"]) or i in g["found"] or i == g["first"]:
-            raise HTTPException(400, "generic")
-        res = {"index": i, "value": g["cards"][i], "match": None, "done": False}
-        if g["first"] is None:
-            g["first"] = i
+        _, n, top = week_table(c)
+    return {"players": n, "top": [{"name": r["first_name"] or "?", "score": int(r["score"]), "prize": pr,
+                                   "me": r["user_id"] == user["id"]} for r, pr in top]}
+
+
+# --------------------------- Onlayn o'yinlar ---------------------------
+# Xotirada saqlanadi: server bitta jarayonda ishlashi kerak, qayta ishga tushsa o'yinlar o'chadi.
+PVP = {"c4": (7, 6, 4), "five": (9, 9, 5), "hunt": (6, 6, 0)}  # eni, bo'yi, qator uzunligi
+TURN_SECONDS, WIN_POINTS = 30, 50
+pvp_lock = threading.Lock()
+waiting, matches = {}, {}  # waiting: o'yin -> (uid, ism, vaqt); matches: uid -> o'yin
+
+
+def finish(m, winner):
+    m["over"], m["winner"] = True, winner
+    if winner is not None and m["moves"] >= 6:
+        with tx() as c:
+            c.execute("UPDATE users SET points = points + ? WHERE user_id = ?", (WIN_POINTS, m["p"][winner]))
+            get_daily(c, m["p"][winner], day_str())
+            c.execute("UPDATE daily SET wins = wins + 1 WHERE user_id = ? AND day = ?", (m["p"][winner], day_str()))
+
+
+def view_match(uid):
+    m = matches.get(uid)
+    if not m:
+        return {"status": "waiting" if any(w[0] == uid for w in waiting.values()) else "none"}
+    if not m["over"] and time.time() > m["until"]:
+        finish(m, 1 - m["turn"])
+    me = m["p"].index(uid)
+    return {"status": "play", "game": m["game"], "board": m["board"], "me": me, "turn": m["turn"],
+            "names": m["names"], "score": m["score"], "over": m["over"], "winner": m["winner"],
+            "left": max(0, int(m["until"] - time.time()))}
+
+
+def leave(uid):
+    for g in [g for g, w in waiting.items() if w[0] == uid]:
+        del waiting[g]
+    m = matches.pop(uid, None)
+    if m and not m["over"]:
+        finish(m, 1 - m["p"].index(uid))
+
+
+@app.post("/api/pvp/join")
+def pvp_join(body: IdIn, user=Depends(auth)):
+    game, uid, now = body.id, user["id"], time.time()
+    if game not in PVP:
+        raise HTTPException(404, "generic")
+    with pvp_lock:
+        leave(uid)
+        for k in [k for k, m in matches.items() if now - m["until"] > 600]:
+            del matches[k]
+        other = waiting.get(game)
+        name = (user.get("first_name") or "?")[:20]
+        if other and now - other[2] < 6:
+            del waiting[game]
+            w, ht, _ = PVP[game]
+            m = {"game": game, "p": [other[0], uid], "names": [other[1], name], "turn": 0,
+                 "board": [-1] * (w * ht), "score": [0, 0], "moves": 0, "over": False,
+                 "winner": None, "until": now + TURN_SECONDS,
+                 "gems": set(rng.sample(range(w * ht), 7)) if game == "hunt" else set()}
+            matches[other[0]] = matches[uid] = m
         else:
-            g["moves"] += 1
-            res["match"] = g["cards"][g["first"]] == g["cards"][i]
-            if res["match"]:
-                g["found"] += [g["first"], i]
-            g["first"] = None
-        res["moves"] = g["moves"]
-        if len(g["found"]) == len(g["cards"]):
-            day = day_str()
-            d = get_daily(c, uid, day)
-            reward = 0
-            if d["mem_wins"] < MEMORY_DAILY:
-                reward = next(r for lim, r in MEMORY_REWARDS if lim is None or g["moves"] <= lim)
-                credit(c, uid, reward, "memory")
-            c.execute("UPDATE daily SET mem_wins = mem_wins + 1 WHERE user_id = ? AND day = ?", (uid, day))
-            drop_game(c, uid, "memory")
-            res.update(done=True, reward=reward, state=build_state(c, uid))
+            waiting[game] = (uid, name, now)
+        return view_match(uid)
+
+
+@app.get("/api/pvp/state")
+def pvp_state(user=Depends(auth)):
+    uid = user["id"]
+    with pvp_lock:
+        for g, w in list(waiting.items()):
+            if w[0] == uid:
+                waiting[g] = (uid, w[1], time.time())
+        return view_match(uid)
+
+
+@app.post("/api/pvp/move")
+def pvp_move(body: ScoreIn, user=Depends(auth)):
+    uid, i = user["id"], body.score
+    with pvp_lock:
+        st = view_match(uid)
+        if st["status"] != "play" or st["over"] or st["me"] != st["turn"]:
+            return st
+        m, me = matches[uid], st["me"]
+        w, ht, need = PVP[m["game"]]
+        b = m["board"]
+        if not 0 <= i < len(b):
+            return st
+        if m["game"] == "c4":  # tosh ustunning eng pastiga tushadi
+            i = next((k for k in range(i % w + w * (ht - 1), -1, -w) if b[k] == -1), i)
+        if b[i] != -1:
+            return st
+        m["moves"] += 1
+        keep = False
+        if m["game"] == "hunt":
+            keep = i in m["gems"]
+            b[i] = me if keep else 2
+            m["score"][me] += keep
+            if m["score"][me] >= 4:
+                finish(m, me)
         else:
-            save_game(c, uid, "memory", g)
-        return res
+            b[i] = me
+            x, y = i % w, i // w
+            for dx, dy in ((1, 0), (0, 1), (1, 1), (1, -1)):
+                n = 1
+                for s in (1, -1):
+                    a, c = x + dx * s, y + dy * s
+                    while 0 <= a < w and 0 <= c < ht and b[c * w + a] == me:
+                        n, a, c = n + 1, a + dx * s, c + dy * s
+                if n >= need:
+                    finish(m, me)
+                    break
+            if not m["over"] and -1 not in b:
+                finish(m, None)
+        if not m["over"]:
+            m["turn"] = me if keep else 1 - me
+            m["until"] = time.time() + TURN_SECONDS
+        return view_match(uid)
 
 
-def make_question():
-    op = rng.choice(["+", "-", "×"])
-    if op == "×":
-        a, b = rng.randint(3, 12), rng.randint(3, 12)
-        ans = a * b
-    else:
-        a, b = rng.randint(12, 99), rng.randint(3, 49)
-        if op == "-" and b > a:
-            a, b = b, a
-        ans = a + b if op == "+" else a - b
-    options = {ans}
-    while len(options) < 4:
-        wrong = ans + rng.choice([-10, -3, -2, -1, 1, 2, 3, 10])
-        if wrong >= 0:
-            options.add(wrong)
-    options = list(options)
-    rng.shuffle(options)
-    return {"text": f"{a} {op} {b}", "options": options, "answer": ans}
-
-
-def public_question(g):
-    return {"n": g["n"] + 1, "total": QUIZ_QUESTIONS, "text": g["q"]["text"], "options": g["q"]["options"]}
-
-
-@app.post("/api/quiz/start")
-def quiz_start(user=Depends(auth)):
-    uid = user["id"]
-    g = {"n": 0, "ok": 0, "start": time.time(), "q": make_question()}
-    with tx() as c:
-        get_user(c, uid)
-        save_game(c, uid, "quiz", g)
-    return {"seconds": QUIZ_SECONDS, "question": public_question(g)}
-
-
-@app.post("/api/quiz/answer")
-def quiz_answer(body: AnswerIn, user=Depends(auth)):
-    uid = user["id"]
-    with tx() as c:
-        get_user(c, uid)
-        g = load_game(c, uid, "quiz")
-        if body.n != g["n"] + 1:  # takroriy bosish yoki eski so'rov
-            raise HTTPException(400, "generic")
-        late = time.time() - g["start"] > QUIZ_SECONDS + 3  # tarmoq kechikishi uchun zaxira
-        right = g["q"]["answer"]
-        correct = not late and body.value == right
-        day = day_str()
-        d = get_daily(c, uid, day)
-        if correct:
-            g["ok"] += 1
-            c.execute("UPDATE daily SET quiz_ok = quiz_ok + 1 WHERE user_id = ? AND day = ?", (uid, day))
-        g["n"] += 1
-        res = {"correct": correct, "right": right, "score": g["ok"], "done": late or g["n"] >= QUIZ_QUESTIONS}
-        if not res["done"]:
-            g["q"] = make_question()
-            save_game(c, uid, "quiz", g)
-            res["question"] = public_question(g)
-            return res
-        reward = 0
-        if g["ok"] >= QUIZ_MIN_CORRECT and d["quiz_rounds"] < QUIZ_DAILY:
-            reward = g["ok"] * QUIZ_TOKEN_PER_CORRECT
-            credit(c, uid, reward, "quiz")
-            c.execute("UPDATE daily SET quiz_rounds = quiz_rounds + 1 WHERE user_id = ? AND day = ?", (uid, day))
-        drop_game(c, uid, "quiz")
-        res.update(reward=reward, state=build_state(c, uid))
-        return res
-
-
-@app.post("/api/catch/start")
-def catch_start(user=Depends(auth)):
-    uid = user["id"]
-    with tx() as c:
-        get_user(c, uid)
-        if get_daily(c, uid, day_str())["catch_plays"] >= CATCH_DAILY:
-            raise HTTPException(400, "game_cap")
-        save_game(c, uid, "catch", {"start": time.time()})
-    return {"seconds": CATCH_SECONDS}
-
-
-@app.post("/api/catch/finish")
-def catch_finish(body: ScoreIn, user=Depends(auth)):
-    uid = user["id"]
-    with tx() as c:
-        get_user(c, uid)
-        g = load_game(c, uid, "catch")
-        if time.time() - g["start"] < CATCH_SECONDS - 2:
-            raise HTTPException(400, "not_ready")
-        day = day_str()
-        if get_daily(c, uid, day)["catch_plays"] >= CATCH_DAILY:
-            raise HTTPException(400, "game_cap")
-        gain = max(0, min(body.score, CATCH_MAX_SCORE)) * CATCH_POINTS
-        c.execute("UPDATE users SET points = points + ? WHERE user_id = ?", (gain, uid))
-        c.execute("UPDATE daily SET catch_plays = catch_plays + 1 WHERE user_id = ? AND day = ?", (uid, day))
-        drop_game(c, uid, "catch")
-        return {"points": gain, "state": build_state(c, uid)}
+@app.post("/api/pvp/leave")
+def pvp_leave(user=Depends(auth)):
+    with pvp_lock:
+        leave(user["id"])
+    return {"status": "none"}
 
 
 # --------------------------------- Bot ---------------------------------

@@ -129,6 +129,21 @@ button.ubtn{width:auto;flex:none;flex-direction:column;gap:1px;padding:8px 12px;
 .drop{position:absolute;top:0;left:0;width:56px;height:56px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;will-change:transform}
 .hud{display:flex;justify-content:space-between;margin-bottom:10px;font-weight:800;font-size:18px}
 .li .mut small{display:block}
+/* yangi ranglar: binafsha tun, marjon va zarhal */
+:root{--bg:#1a0b2e;--card:#2c1650;--card2:#3d2068;--line:#ffffff1f;--tx:#fff7fb;--mut:#c9b3e6;--ac:#ffb52e;--ac2:#ff4fa3;--warn:#ffd166}
+html,body{background:radial-gradient(900px 520px at 90% -10%,#b0308f 0%,transparent 60%),radial-gradient(700px 520px at -15% 45%,#1467b8 0%,transparent 60%),var(--bg);background-attachment:fixed}
+.view{background:radial-gradient(900px 500px at 85% -10%,#8c2a86 0%,transparent 60%),radial-gradient(600px 500px at -10% 80%,#12589c 0%,transparent 60%),var(--bg)}
+.card{background:linear-gradient(160deg,#3f2270,#27134a)}
+.hero{background:linear-gradient(135deg,#ff4f8b 0%,#7b3ff2 60%,#2f7bff 100%)}
+.ico{background:linear-gradient(145deg,#6a37b8,#3b1d70)}
+.sheet{background:linear-gradient(180deg,#43246f,#22103f)}
+#nav{background:#1d0d36ee}
+button.pri{background:linear-gradient(180deg,#ffd25a,#ff8a1f);color:#2a1000;box-shadow:0 6px 18px #ff8a1f66,inset 0 1px 0 #ffffff88}
+button.sec{background:linear-gradient(180deg,#5a2f9c,#3d2068)}
+.bar i{box-shadow:0 0 10px #ff4fa388}
+.pack.gem{background:linear-gradient(165deg,#2b6fe0 0%,#2c1650 65%)}
+#snd{position:fixed;right:12px;bottom:calc(82px + env(safe-area-inset-bottom));width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:#3d2068ee;color:#fff;font-size:20px;z-index:7}
+#snd.off{opacity:.5;text-decoration:line-through}
 </style>
 </head>
 <body>
@@ -150,7 +165,7 @@ button.ubtn{width:auto;flex:none;flex-direction:column;gap:1px;padding:8px 12px;
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) {
   tg.ready(); tg.expand();
-  try { tg.setHeaderColor('#0a0f1f'); tg.setBackgroundColor('#0a0f1f'); } catch (e) {}
+  try { tg.setHeaderColor('#1a0b2e'); tg.setBackgroundColor('#1a0b2e'); } catch (e) {}
   try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {}
 }
 const $ = s => document.querySelector(s);
@@ -207,14 +222,14 @@ function at(n, x, y, s, extra = '') { return `<g transform="translate(${x} ${y})
 const gemShape = (x, y, s) => at('gem', x, y, s);
 const STARS = [[24,18],[70,96],[120,22],[210,14],[300,30],[338,86],[268,104],[46,58]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1.5 : 2.5}" fill="#fff" opacity=".5"/>`).join('');
 function scene(k) {
-  const bg = {tap: ['#1b4a5e','#17224d'], wheel: ['#5a3a12','#1f1a45'], daily: ['#6a2350','#22194a'], memory: ['#34288a','#16214a'], quiz: ['#134f7a','#1b1f52'], catch: ['#0f5a4a','#111c46']}[k];
+  const bg = {tap: ['#0fa68a','#3b2a8f'], wheel: ['#ff9a2e','#8a2a8f'], daily: ['#ff4f8b','#6a2bb8'], c4: ['#7b3ff2','#2a1a6e'], five: ['#1f8fff','#3a1f8f'], hunt: ['#00b8a0','#24307a']}[k];
   const art = {
     tap: `<ellipse cx="180" cy="112" rx="90" ry="10" fill="#000" opacity=".25"/><path d="M180 8 222 42 207 108h-54L138 42z" fill="url(#gCrystal)"/><path d="M180 8 138 42h84z" fill="#fff" opacity=".3"/><path d="M180 8 164 42l16 66 16-66z" fill="#fff" opacity=".18"/>` + at('bolt', 88, 36, 46) + at('bolt', 232, 50, 34) + at('coin', 268, 24, 28),
     wheel: at('wheel', 125, 5, 110) + at('coin', 72, 58, 40) + at('coin', 250, 30, 34) + at('coin', 276, 74, 24) + at('star', 92, 16, 24),
     daily: at('gift', 130, 10, 100) + at('coin', 84, 70, 36) + at('coin', 238, 66, 44) + at('star', 100, 18, 26) + at('star', 246, 14, 32),
-    memory: [[84,'gem',-12],[154,'',0],[224,'star',12]].map(([x, n, r]) => `<g transform="rotate(${r} ${x + 26} 60)"><rect x="${x}" y="24" width="54" height="72" rx="10" fill="${n ? '#232f66' : '#4a5fd0'}" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>${n ? at(n, x + 8, 41, 38) : `<text x="${x + 27}" y="72" text-anchor="middle" font-size="34" font-weight="800" fill="#fff">?</text>`}</g>`).join(''),
-    quiz: `<rect x="112" y="20" width="136" height="80" rx="18" fill="#0d1433" stroke="#6c8cff" stroke-width="3"/><text x="180" y="72" text-anchor="middle" font-size="34" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">7 × 8</text>` + at('bolt', 62, 32, 50) + at('star', 270, 38, 40),
-    catch: gemShape(92, 12, 34) + gemShape(170, 34, 44) + gemShape(250, 8, 30) + at('coin', 126, 58, 28) + at('star', 230, 56, 30) + `<path d="M140 96h80l-10 20h-60z" fill="url(#gGold)"/>`
+    c4: [0,1,2,3].map(i => `<circle cx="${105 + i * 50}" cy="${90 - i * 20}" r="20" fill="#3ddc97"/>`).join(''),
+    five: [0,1,2,3,4].map(i => `<rect x="${70 + i * 46}" y="42" width="36" height="36" rx="8" fill="${i === 4 ? '#ff5d73' : '#3ddc97'}"/>`).join(''),
+    hunt: gemShape(92, 30, 44) + gemShape(160, 40, 44) + gemShape(228, 30, 44)
   }[k];
   return `<svg class="art" viewBox="0 0 360 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="bg-${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient></defs><rect width="360" height="120" fill="url(#bg-${k})"/>${STARS}${art}</svg>`;
 }
@@ -224,169 +239,46 @@ function packArt(p) {
   const piles = [[[40,8,40]], [[24,16,38],[58,10,38]], [[14,20,32],[74,20,32],[38,4,44]], [[6,26,28],[86,26,28],[22,10,38],[60,10,38],[40,24,40]]];
   return `<svg width="120" height="68" viewBox="0 0 120 68"><ellipse cx="60" cy="61" rx="${30 + i * 8}" ry="5" fill="#000" opacity=".3"/>${piles[Math.min(i, 3)].map(a => gemShape(...a)).join('')}</svg>`;
 }
-const GAMES = [['tap','tap','tap_d'],['wheel','wheel','wheel_d'],['daily','daily','daily_d'],['memory','memory','memory_d'],['quiz','quiz','quiz_d'],['catch','catch','catch_d']];
-const NEW_GAMES = ['memory', 'quiz', 'catch'];
-function badge(k) {
-  if (!NEW_GAMES.includes(k)) return '';
-  const g = S.games[k];
-  return `<span class="badge ${g.left ? '' : 'off'}">${g.left}/${g.max}</span>`;
-}
+const GAMES = [['tap','tap','tap_d'],['wheel','wheel','wheel_d'],['daily','daily','daily_d'],['c4','c4','c4_d'],['five','five','five_d'],['hunt','hunt','hunt_d']];
+const badge = k => ['c4','five','hunt'].includes(k) ? '<span class="badge">PvP</span>' : '';
 
-/* ---------- Xotira ---------- */
-const MEM_IC = ['gem','coin','bolt','star','gift','wheel','tank','power'];
-let M = null;
-async function vMemory() {
-  M = {open: [], ok: new Set(), moves: 0, busy: true, done: false, reward: 0};
-  const me = M;
-  paintMemory();
-  try { const r = await api('/memory/start', {}); if (M !== me) return; M.size = r.size; M.busy = false; paintMemory(); } catch (e) { fail(e); }
+/* ---------- Onlayn o'yinlar ---------- */
+const PW = {c4: 7, five: 9, hunt: 6};
+let P = null;
+function vPvp(g) {
+  timers.forEach(clearInterval); timers = [];
+  const me = P = {g, st: null};
+  $('#view').innerHTML = `${vh(t(g))}<div class="card gcard">${scene(g)}</div><div class="card center"><p>${t(g + '_d')}</p><button class="pri" onclick="pvpJoin()">${ic('play', 18)}${t('find')}</button></div>`;
+  timers.push(setInterval(async () => {
+    if (P !== me || !me.st || me.st.over || me.busy) return;
+    me.busy = true;
+    try { const r = await api('/pvp/state'); if (P === me) pvpPaint(r); } catch (e) {}
+    me.busy = false;
+  }, 1500));
 }
-function paintMemory() {
-  if (view !== 'memory') return;
-  const vals = M.val || (M.val = {});
-  $('#view').innerHTML = `${vh(t('memory'))}
-  <div class="hud"><span>${t('moves', M.moves)}</span>${badge('memory')}</div>
-  <div class="memgrid">${Array.from({length: 16}, (_, i) => {
-    const ok = M.ok.has(i), open = ok || M.open.includes(i);
-    return `<button class="mc ${ok ? 'ok' : open ? 'open' : ''}" onclick="flipCard(${i})">${open ? il(MEM_IC[vals[i]], 44) : '<span style="font-size:24px;opacity:.45">?</span>'}</button>`;
-  }).join('')}</div>
-  ${M.done ? `<div class="card center" style="margin-top:14px">${il('gift', 64).replace('<svg', '<svg style="margin:auto"')}<b>${M.reward ? '+' + M.reward + ' ' + t('tokens') : t('no_reward')}</b></div>
-    <button class="pri" onclick="vMemory()">${t('again')}</button>` : `<div class="mut center" style="margin-top:14px">${t('memory_hint')}</div>`}`;
-}
-async function flipCard(i) {
-  const me = M;
-  if (me.busy || me.done || me.ok.has(i) || me.open.includes(i)) return;
-  me.busy = true;
-  try {
-    const r = await api('/memory/flip', {index: i});
-    if (M !== me) return;
-    me.val[i] = r.value; me.open.push(i); me.moves = r.moves; haptic();
-    if (r.match === true) { me.open.forEach(x => me.ok.add(x)); me.open = []; }
-    if (r.done) { me.done = true; me.reward = r.reward; setS(r.state); }
-    paintMemory();
-    if (r.match === false) { await sleep(700); if (M !== me) return; me.open = []; paintMemory(); }
-  } catch (e) { fail(e); }
-  me.busy = false;
-}
-
-/* ---------- Tez hisob ---------- */
-let Q = null;
-function vQuiz() {
-  Q = null;
-  $('#view').innerHTML = `${vh(t('quiz'))}<div class="card gcard">${scene('quiz')}</div>
-  <div class="card"><div class="row"><div style="flex:1">${t('quiz_rules', 10, 60, 5)}</div>${badge('quiz')}</div></div>
-  <button class="pri" onclick="startQuiz()">${ic('play', 18)}${t('start')}</button>`;
-}
-async function startQuiz() {
-  if (Q) return;
-  const me = Q = {busy: true};
-  try {
-    const r = await api('/quiz/start', {});
-    if (Q !== me) return;
-    me.q = r.question; me.score = 0; me.end = Date.now() + r.seconds * 1000; me.total = r.seconds; me.busy = false;
-    paintQuiz();
-    timers.push(setInterval(() => {
-      if (Q !== me || me.done) return;
-      const left = Math.max(0, me.end - Date.now()) / 1000;
-      const a = $('#qt'), b = $('#qbar');
-      if (a) a.textContent = fmtT(Math.ceil(left));
-      if (b) b.style.width = (left / me.total * 100) + '%';
-      if (left <= 0 && !me.busy) answerQuiz(-1);
-    }, 250));
-  } catch (e) { Q = null; fail(e); }
-}
-function paintQuiz() {
-  const left = Math.ceil(Math.max(0, Q.end - Date.now()) / 1000);
-  $('#view').innerHTML = `${vh(t('quiz'))}
-  <div class="hud"><span>${Q.q.n}/${Q.q.total} · ✓ ${Q.score}</span><span id="qt">${fmtT(left)}</span></div>
-  <div class="bar"><i id="qbar" style="width:${left / Q.total * 100}%"></i></div>
-  <div class="q">${esc(Q.q.text)} = ?</div>
-  <div class="opts">${Q.q.options.map(o => `<button class="sec" data-v="${o}" onclick="answerQuiz(${o})">${o}</button>`).join('')}</div>`;
-}
-async function answerQuiz(v) {
-  const me = Q;
-  if (!me || me.busy || me.done) return;
-  me.busy = true;
-  try {
-    const r = await api('/quiz/answer', {n: me.q.n, value: v});
-    if (Q !== me) return;
-    haptic();
-    document.querySelectorAll('.opts button').forEach(b => {
-      if (+b.dataset.v === r.right) b.classList.add('good'); else if (+b.dataset.v === v) b.classList.add('bad');
-    });
-    await sleep(450);
-    if (Q !== me) return;
-    me.score = r.score;
-    if (r.done) {
-      me.done = true; setS(r.state);
-      $('#view').innerHTML = `${vh(t('quiz'))}<div class="card center">${il('star', 72).replace('<svg', '<svg style="margin:auto"')}
-        <div class="big" style="justify-content:center">${r.score}/${me.q.total}</div><b>${r.reward ? '+' + r.reward + ' ' + t('tokens') : t('no_reward')}</b></div>
-        <button class="pri" onclick="vQuiz()">${t('again')}</button>`;
-      return;
-    }
-    me.q = r.question; me.busy = false; paintQuiz();
-  } catch (e) { me.busy = false; fail(e); }
-}
-
-/* ---------- Kristall ovi ---------- */
-let C = null;
-const BOMB = '<svg width="46" height="46" viewBox="0 0 48 48"><circle cx="22" cy="28" r="16" fill="#2b2233" stroke="#ff5d73" stroke-width="3"/><path d="M32 17l6-7" stroke="#ffc23d" stroke-width="4" stroke-linecap="round"/><circle cx="40" cy="8" r="4" fill="#ff8a3d"/><circle cx="16" cy="22" r="4" fill="#fff" opacity=".3"/></svg>';
-function vCatch(result) {
-  C = null;
-  const g = S.games.catch;
-  $('#view').innerHTML = `${vh(t('catch'))}<div class="card gcard">${scene('catch')}</div>
-  ${result != null ? `<div class="card center"><div class="big" style="justify-content:center">${il('star', 34)}+${num(result)}</div><div class="mut">${t('points')}</div></div>` : ''}
-  <div class="card"><div class="row"><div style="flex:1">${t('catch_rules', g.seconds)}</div>${badge('catch')}</div></div>
-  <button class="pri" ${g.left ? '' : 'disabled'} onclick="startCatch()">${ic('play', 18)}${g.left ? t('start') : t('tomorrow')}</button>`;
-}
-async function startCatch() {
-  if (C) return;
-  const me = C = {score: 0};
-  try {
-    const r = await api('/catch/start', {});
-    if (C !== me) return;
-    me.end = Date.now() + r.seconds * 1000;
-    $('#view').innerHTML = `${vh(t('catch'))}<div class="hud"><span id="cs">✦ 0</span><span id="ct">${fmtT(r.seconds)}</span></div><div class="arena" id="arena"></div>`;
-    timers.push(setInterval(() => {
-      if (C !== me || me.over) return;
-      const left = (me.end - Date.now()) / 1000;
-      $('#ct').textContent = fmtT(Math.max(0, Math.ceil(left)));
-      if (left <= 0) finishCatch(me); else spawnDrop(me);
-    }, 420));
-  } catch (e) { C = null; fail(e); }
-}
-function spawnDrop(me) {
-  const a = $('#arena'); if (!a) return;
-  const bomb = Math.random() < .2, el = document.createElement('button');
-  el.className = 'drop'; el.innerHTML = bomb ? BOMB : il('gem', 44);
-  el.style.left = Math.random() * (a.clientWidth - 56) + 'px';
-  a.appendChild(el);
-  const an = el.animate([{transform: 'translateY(-60px)'}, {transform: `translateY(${a.clientHeight}px)`}], {duration: 1900 + Math.random() * 900, easing: 'linear', fill: 'both'});
-  an.onfinish = () => el.remove();
-  el.addEventListener('pointerdown', ev => {
-    ev.preventDefault();
-    if (C !== me || me.over) return;
-    me.score = Math.max(0, me.score + (bomb ? -5 : 1));
-    $('#cs').textContent = '✦ ' + me.score; haptic(); el.remove();
-  });
-}
-async function finishCatch(me) {
-  me.over = true;
-  for (let i = 0; i < 3; i++) {
-    try {
-      const r = await api('/catch/finish', {score: me.score});
-      setS(r.state); if (C === me) vCatch(r.points); return;
-    } catch (e) {
-      if (e.message !== 'not_ready' || i === 2) { fail(e); if (C === me) vCatch(); return; }
-      await sleep(1500);
-    }
-  }
+async function pvpJoin() { try { pvpPaint(await api('/pvp/join', {id: P.g})); } catch (e) { fail(e); } }
+async function pvpMove(i) { try { haptic(); pvpPaint(await api('/pvp/move', {score: i})); } catch (e) { fail(e); } }
+function pvpPaint(s) {
+  if (!P) return;
+  P.st = s;
+  const head = vh(t(P.g));
+  if (s.status === 'waiting') return void ($('#view').innerHTML = `${head}<div class="card center"><p>${t('searching')}</p></div>`);
+  if (s.status !== 'play') return vPvp(P.g);
+  const info = s.over ? t(s.winner === null ? 'draw' : s.winner === s.me ? 'won' : 'lost') : `${t(s.turn === s.me ? 'my_turn' : 'their_turn')} (${s.left})`;
+  const cells = s.board.map((v, i) => `<button onclick="pvpMove(${i})" style="aspect-ratio:1;padding:0;border:0;border-radius:${s.game === 'c4' ? '50%' : '8px'};font-size:18px;color:#fff;background:${v === -1 ? '#232f66' : v === 2 ? '#10162e' : v === s.me ? '#3ddc97' : '#ff5d73'}">${s.game === 'hunt' && (v === 0 || v === 1) ? '◆' : ''}</button>`).join('');
+  $('#view').innerHTML = `${head}<div class="hud"><span>${esc(s.names[s.me])} ${s.game === 'hunt' ? s.score[s.me] : ''}</span><span>${esc(s.names[1 - s.me])} ${s.game === 'hunt' ? s.score[1 - s.me] : ''}</span></div>
+  <div class="card center"><b>${info}</b></div>
+  <div style="display:grid;grid-template-columns:repeat(${PW[s.game]},1fr);gap:4px">${cells}</div>
+  ${s.over ? `<button class="pri" onclick="pvpJoin()">${t('again')}</button><button class="sec" onclick="watchAd('bonus')">${ic('play', 16)}${t('ad_bonus')}</button>` : ''}`;
 }
 
 /* ---------- tarjimalar ---------- */
 const D = {
 en: {
-  memory:"Memory", memory_d:"Find all the pairs", memory_hint:"Fewer moves — bigger reward", moves:"Moves: {0}", quiz:"Quick math", quiz_d:"Solve against the clock", quiz_rules:"{0} questions in {1} seconds. At least {2} correct to earn tokens.", catch:"Crystal catch", catch_d:"Catch crystals, avoid bombs", catch_rules:"{0} seconds. Crystal +1, bomb −5. You earn points for upgrades.", start:"Start", again:"Play again", no_reward:"No reward this time", tomorrow:"Come back tomorrow", new_games:"Games", q_memory:"Win a Memory game", q_quiz:"Answer {0} math questions", e_no_game:"Start the game again", e_game_cap:"Daily game limit reached", h_welcome:"Welcome bonus", h_referral:"Friend invited", h_ad:"Ad", h_wheel:"Wheel", h_daily:"Daily bonus", h_chest:"Chest", h_memory:"Memory", h_quiz:"Quick math", h_quest:"Quest", h_achv:"Achievement", h_partner:"Partner task", h_order:"Order",
+  top_title:"Weekly TOP", top_rules:"Ad = 10 score, online win = 20 (up to 5 a day). At least 10 ads. Prizes on Monday, growing with ads watched",
+  ad_energy:"Refill energy (ad)", ad_bonus:"+300 points (ad)", ad_up_tap:"Tap power +1 (ad)", ad_up_emax:"Energy capacity + (ad)", ad_up_regen:"Recharge speed + (ad)",
+  c4:"Four in a row", c4_d:"Line up 4 discs", five:"Five in a row", five_d:"Line up 5 cells", hunt:"Gem hunt", hunt_d:"Take turns, be first to find 4 gems", find:"Find opponent", searching:"Searching…", my_turn:"Your turn", their_turn:"Opponent's turn", won:"You won", lost:"You lost", draw:"Draw", ads_need:"Ads", e_need_ads:"Watch more ads first",
+  memory:"Memory", memory_d:"Find all the pairs", memory_hint:"Fewer moves — bigger reward", moves:"Moves: {0}", quiz:"Quick math", quiz_d:"Solve against the clock", quiz_rules:"{0} questions in {1} seconds. At least {2} correct to earn tokens.", catch:"Crystal catch", catch_d:"Catch crystals, avoid bombs", catch_rules:"{0} seconds. Crystal +1, bomb −5. You earn points for upgrades.", start:"Start", again:"Play again", no_reward:"No reward this time", tomorrow:"Come back tomorrow", new_games:"Games", q_memory:"Win a Memory game", q_quiz:"Answer {0} math questions", e_no_game:"Start the game again", e_game_cap:"Daily game limit reached", h_welcome:"Welcome bonus", h_referral:"Friend invited", h_ad:"Ad", h_wheel:"Wheel", h_daily:"Daily bonus", h_top:"Weekly TOP prize", h_chest:"Chest", h_memory:"Memory", h_quiz:"Quick math", h_quest:"Quest", h_achv:"Achievement", h_partner:"Partner task", h_order:"Order",
   home:"Home", games:"Games", tasks:"Tasks", friends:"Friends", settings:"Settings",
   balance:"Your balance", tokens:"tokens", nextpack:"To the first pack", packs:"Game packs", redeem:"Get",
   watch_ad:"Watch ad", ad_plus:"+{0} tokens", ads_left:"{0} ads left today", ad_wait:"Wait {0}s", ad_none:"No ad available right now. Try again later", ad_off:"Ads are unavailable. Open the app from Telegram",
@@ -417,7 +309,10 @@ en: {
   auto_levelup:"Level up", auto_started:"Autoclicker is running for {0} min", e_no_auto:"Unlock the autoclicker first"
 },
 ru: {
-  memory:"Память", memory_d:"Найди все пары", memory_hint:"Меньше ходов — больше награда", moves:"Ходы: {0}", quiz:"Быстрый счёт", quiz_d:"Решай на время", quiz_rules:"{0} примеров за {1} секунд. Токены — от {2} правильных.", catch:"Ловец кристаллов", catch_d:"Лови кристаллы, избегай бомб", catch_rules:"{0} секунд. Кристалл +1, бомба −5. Даёт очки для улучшений.", start:"Начать", again:"Ещё раз", no_reward:"В этот раз без награды", tomorrow:"Приходи завтра", new_games:"Игры", q_memory:"Выиграй в «Память»", q_quiz:"Реши {0} примеров", e_no_game:"Начни игру заново", e_game_cap:"Дневной лимит игры исчерпан", h_welcome:"Приветственный бонус", h_referral:"Приглашён друг", h_ad:"Реклама", h_wheel:"Колесо", h_daily:"Ежедневный бонус", h_chest:"Сундук", h_memory:"Память", h_quiz:"Быстрый счёт", h_quest:"Задание", h_achv:"Достижение", h_partner:"Задание партнёра", h_order:"Заказ",
+  top_title:"ТОП недели", top_rules:"Реклама = 10 очков, победа онлайн = 20 (до 5 в день). Минимум 10 реклам. Призы в понедельник, растут с числом реклам",
+  ad_energy:"Восполнить энергию (реклама)", ad_bonus:"+300 очков (реклама)", ad_up_tap:"Сила тапа +1 (реклама)", ad_up_emax:"Запас энергии + (реклама)", ad_up_regen:"Восстановление + (реклама)",
+  c4:"Четыре в ряд", c4_d:"Соберите 4 фишки в ряд", five:"Пять в ряд", five_d:"Соберите 5 клеток в ряд", hunt:"Охота за алмазами", hunt_d:"Открывайте по очереди, первым найдите 4 алмаза", find:"Найти соперника", searching:"Ищем соперника…", my_turn:"Ваш ход", their_turn:"Ход соперника", won:"Вы выиграли", lost:"Вы проиграли", draw:"Ничья", ads_need:"Реклама", e_need_ads:"Сначала посмотрите больше рекламы",
+  memory:"Память", memory_d:"Найди все пары", memory_hint:"Меньше ходов — больше награда", moves:"Ходы: {0}", quiz:"Быстрый счёт", quiz_d:"Решай на время", quiz_rules:"{0} примеров за {1} секунд. Токены — от {2} правильных.", catch:"Ловец кристаллов", catch_d:"Лови кристаллы, избегай бомб", catch_rules:"{0} секунд. Кристалл +1, бомба −5. Даёт очки для улучшений.", start:"Начать", again:"Ещё раз", no_reward:"В этот раз без награды", tomorrow:"Приходи завтра", new_games:"Игры", q_memory:"Выиграй в «Память»", q_quiz:"Реши {0} примеров", e_no_game:"Начни игру заново", e_game_cap:"Дневной лимит игры исчерпан", h_welcome:"Приветственный бонус", h_referral:"Приглашён друг", h_ad:"Реклама", h_wheel:"Колесо", h_daily:"Ежедневный бонус", h_top:"Приз недельного ТОПа", h_chest:"Сундук", h_memory:"Память", h_quiz:"Быстрый счёт", h_quest:"Задание", h_achv:"Достижение", h_partner:"Задание партнёра", h_order:"Заказ",
   home:"Главная", games:"Игры", tasks:"Задания", friends:"Друзья", settings:"Настройки",
   balance:"Твой баланс", tokens:"токенов", nextpack:"До первого пакета", packs:"Игровые пакеты", redeem:"Получить",
   watch_ad:"Смотреть рекламу", ad_plus:"+{0} токенов", ads_left:"Осталось рекламы сегодня: {0}", ad_wait:"Подожди {0} с", ad_none:"Сейчас нет рекламы. Попробуй позже", ad_off:"Реклама недоступна. Открой приложение из Telegram",
@@ -448,7 +343,10 @@ ru: {
   auto_levelup:"Повысить", auto_started:"Автокликер работает {0} мин", e_no_auto:"Сначала открой автокликер"
 },
 uz: {
-  memory:"Xotira", memory_d:"Barcha juftliklarni toping", memory_hint:"Yurish qancha kam bo'lsa, mukofot shuncha katta", moves:"Yurishlar: {0}", quiz:"Tez hisob", quiz_d:"Vaqtga qarshi misol yeching", quiz_rules:"{1} soniyada {0} ta misol. Token olish uchun kamida {2} ta to'g'ri javob.", catch:"Kristall ovi", catch_d:"Kristallni tuting, bombadan qoching", catch_rules:"{0} soniya. Kristall +1, bomba −5. Yaxshilashlar uchun ball beradi.", start:"Boshlash", again:"Yana o'ynash", no_reward:"Bu safar mukofot yo'q", tomorrow:"Ertaga qayting", new_games:"O'yinlar", q_memory:"Xotira o'yinida yuting", q_quiz:"{0} ta misolni to'g'ri yeching", e_no_game:"O'yinni qaytadan boshlang", e_game_cap:"Kunlik o'yin limiti tugadi", h_welcome:"Xush kelibsiz bonusi", h_referral:"Do'st taklifi", h_ad:"Reklama", h_wheel:"G'ildirak", h_daily:"Kunlik bonus", h_chest:"Sandiq", h_memory:"Xotira", h_quiz:"Tez hisob", h_quest:"Topshiriq", h_achv:"Yutuq", h_partner:"Hamkor topshirig'i", h_order:"Buyurtma",
+  top_title:"Haftalik TOP", top_rules:"Reklama = 10 ochko, onlayn g'alaba = 20 ochko (kuniga 5 tagacha). Kamida 10 reklama. Sovrin dushanba kuni beriladi, reklama ko'paysa oshadi",
+  ad_energy:"Energiyani to'ldirish (reklama)", ad_bonus:"+300 ball (reklama)", ad_up_tap:"Bosish kuchi +1 (reklama)", ad_up_emax:"Energiya sig'imi + (reklama)", ad_up_regen:"Tiklanish tezligi + (reklama)",
+  c4:"To'rtlik", c4_d:"4 ta toshni bir qatorga tizing", five:"Besh qator", five_d:"5 ta katakni bir qatorga tizing", hunt:"Olmos ovi", hunt_d:"Navbat bilan oching, 4 olmosni birinchi toping", find:"Raqib topish", searching:"Raqib qidirilmoqda…", my_turn:"Sizning navbatingiz", their_turn:"Raqib navbati", won:"Yutdingiz", lost:"Yutqazdingiz", draw:"Durang", ads_need:"Reklama", e_need_ads:"Avval yetarli reklama ko'ring",
+  memory:"Xotira", memory_d:"Barcha juftliklarni toping", memory_hint:"Yurish qancha kam bo'lsa, mukofot shuncha katta", moves:"Yurishlar: {0}", quiz:"Tez hisob", quiz_d:"Vaqtga qarshi misol yeching", quiz_rules:"{1} soniyada {0} ta misol. Token olish uchun kamida {2} ta to'g'ri javob.", catch:"Kristall ovi", catch_d:"Kristallni tuting, bombadan qoching", catch_rules:"{0} soniya. Kristall +1, bomba −5. Yaxshilashlar uchun ball beradi.", start:"Boshlash", again:"Yana o'ynash", no_reward:"Bu safar mukofot yo'q", tomorrow:"Ertaga qayting", new_games:"O'yinlar", q_memory:"Xotira o'yinida yuting", q_quiz:"{0} ta misolni to'g'ri yeching", e_no_game:"O'yinni qaytadan boshlang", e_game_cap:"Kunlik o'yin limiti tugadi", h_welcome:"Xush kelibsiz bonusi", h_referral:"Do'st taklifi", h_ad:"Reklama", h_wheel:"G'ildirak", h_daily:"Kunlik bonus", h_top:"Haftalik TOP sovrini", h_chest:"Sandiq", h_memory:"Xotira", h_quiz:"Tez hisob", h_quest:"Topshiriq", h_achv:"Yutuq", h_partner:"Hamkor topshirig'i", h_order:"Buyurtma",
   home:"Bosh sahifa", games:"O'yinlar", tasks:"Topshiriqlar", friends:"Do'stlar", settings:"Sozlamalar",
   balance:"Balansingiz", tokens:"token", nextpack:"Birinchi paketgacha", packs:"O'yin paketlari", redeem:"Olish",
   watch_ad:"Reklama ko'rish", ad_plus:"+{0} token", ads_left:"Bugun qolgan reklama: {0}", ad_wait:"{0} soniya kuting", ad_none:"Hozir reklama yo'q. Keyinroq urinib ko'ring", ad_off:"Reklama mavjud emas. Ilovani Telegram ichidan oching",
@@ -504,16 +402,25 @@ function buildNav() {
   $('#nav').innerHTML = TABS.map(k => `<button class="${k === tab ? 'on' : ''}" onclick="go('${k}')">${ic(k, 23)}${t(k)}</button>`).join('');
 }
 function go(k) { tab = k; buildNav(); render(); }
-function render() { ({home: rHome, games: rGames, tasks: rTasks, friends: rFriends, settings: rSettings})[tab](); }
-const VIEWS = {tap: vTap, wheel: vWheel, daily: vDaily, memory: () => vMemory(), quiz: vQuiz, catch: () => vCatch()};
+async function showTop() {
+  try {
+    const w = await api('/weekly');
+    sheet(`<h3>${t('top_title')}</h3><p class="mut">${t('top_rules')} (${w.players})</p>` + w.top.map((x, i) =>
+      `<div class="li"><span>${i + 1}. ${esc(x.name)}${x.me ? ' ★' : ''} (${num(x.score)})</span><b>${num(x.prize)} ${t('tokens')}</b></div>`).join(''));
+  } catch (e) { fail(e); }
+}
+function render() { renderTab(); if (tab === 'games') $('#main').insertAdjacentHTML('afterbegin', `<button class="pri" onclick="showTop()">${t('top_title')}</button>`); }
+function renderTab() { ({home: rHome, games: rGames, tasks: rTasks, friends: rFriends, settings: rSettings})[tab](); }
+const VIEWS = {tap: vTap, wheel: vWheel, daily: vDaily, c4: () => vPvp('c4'), five: () => vPvp('five'), hunt: () => vPvp('hunt')};
 function openView(n) { view = n; $('#view').classList.remove('hidden'); VIEWS[n](); }
 function closeView() {
   timers.forEach(clearInterval); timers = []; flushTaps();
-  view = null; M = Q = C = null; $('#view').classList.add('hidden'); $('#view').innerHTML = ''; render();
+  if (P) { api('/pvp/leave', {}).catch(() => {}); P = null; }
+  view = null; $('#view').classList.add('hidden'); $('#view').innerHTML = ''; render();
 }
 function refresh() {
   if (view === 'tap') { tapSync(); paintTap(); paintUpg(); }
-  else view ? VIEWS[view]() : render();
+  else if (!P) view ? VIEWS[view]() : render();
 }
 const vh = title => `<div class="vh"><button class="back" onclick="closeView()">${ic('back', 20)}</button><h2>${title}</h2></div>`;
 
@@ -534,9 +441,11 @@ function showAd() {
     if (!window.Adsgram) { toast(t('ad_off')); return Promise.resolve(false); }
     try { adCtl = adCtl || window.Adsgram.init({blockId: bid, debug: false}); }
     catch (e) { toast(t('ad_none')); return Promise.resolve(false); }
+    document.dispatchEvent(new Event('ad:start'));
     return adCtl.show()
       .then(r => !!(r && r.done))
-      .catch(r => { if (r && r.error) toast(t('ad_none')); return false; });  // yopib qo'yish = xato emas, jimgina
+      .catch(r => { if (r && r.error) toast(t('ad_none')); return false; })
+      .finally(() => document.dispatchEvent(new Event('ad:end')));  // yopib qo'yish = xato emas, jimgina
   }
   return new Promise(res => {
     let n = 5; const m = $('#modal'); m.classList.remove('hidden'); m.onclick = null;
@@ -555,7 +464,7 @@ async function watchAd(purpose) {
     setS(await api('/ad/reward', {purpose}));
     if (purpose === 'autorun') toast(t('auto_started', Math.round(S.auto.run_seconds / 60)));
     else if (purpose === 'auto') toast(S.auto.level > prev ? t('auto_up', S.auto.level) : t('auto_ads', S.auto.ads_have, S.auto.ads_need));
-    else toast(purpose === 'spin' ? '+1 ' + t('spin') : '+' + S.ad.reward);
+    else toast(purpose === 'spin' ? '+1 ' + t('spin') : purpose === 'tokens' ? '+' + S.ad.reward : '✓');
     refresh();
   } catch (e) { fail(e); }
 }
@@ -580,13 +489,13 @@ function rHome() {
     <div class="mut">${nx ? t('to_next', num(nx - S.earned)) : t('max_league')}</div></div></div>
     <div class="bar"><i style="width:${lpct}%"></i></div></div>
   <h3>${t('new_games')}</h3>
-  <div class="strip">${[...NEW_GAMES, 'tap', 'wheel', 'daily'].map(k => `<div class="tile" onclick="go('games');openView('${k}')">${scene(k)}<b>${t(k)}</b></div>`).join('')}</div>
+  <div class="strip">${['c4', 'five', 'hunt', 'tap', 'wheel', 'daily'].map(k => `<div class="tile" onclick="go('games');openView('${k}')">${scene(k)}<b>${t(k)}</b></div>`).join('')}</div>
   ${adCard('tokens')}
   <h3>${t('packs')}</h3>
   <div class="grid">${S.packs.map(p => `<div class="pack ${esc(p.unit)}"><div class="pi">${packArt(p)}</div>
     <div class="pg">${esc(p.game)}</div><div class="pt">${esc(p.title)}</div>
     <div class="pc">${il('coin', 17)}${num(p.cost)}</div>
-    <button class="pri ${S.balance < p.cost ? 'dim' : ''}" onclick="askRedeem('${p.id}')">${t('redeem')}</button></div>`).join('')}</div>`;
+    <button class="pri ${S.balance < p.cost ? 'dim' : ''}" onclick="askRedeem('${p.id}')">${t('redeem')}</button><div class="mut">${t('ads_need')}: ${num(Math.min(S.ads_total, p.cost / 8))}/${num(p.cost / 8)}</div></div>`).join('')}</div>`;
 }
 function askRedeem(id) {
   const p = S.packs.find(x => x.id === id);
@@ -691,7 +600,8 @@ function paintUpg() {
       <div class="mut">${fmt(u, u.now)} ${unit[u.id]}${maxed ? '' : ' → ' + fmt(u, u.next)}</div></div>
       ${maxed ? `<b class="mut">${t('lvl_max')}</b>` : `<button id="ub-${u.id}" class="pri ubtn ${L.pts < u.cost ? 'dim' : ''}" onclick="doUpgrade('${u.id}')"><span>${t('buy')}</span><span class="uc">${il('star', 14)}${num(u.cost)}</span></button>`}</div>`;
   }).join('');
-  el.innerHTML = autoCard + ups;
+  const adBtn = (p, k) => `<button class="sec" ${S.ad.left_total ? '' : 'disabled'} onclick="watchAd('${p}')">${ic('play', 16)}${t(k)}</button>`;
+  el.innerHTML = adBtn('energy', 'ad_energy') + adBtn('bonus', 'ad_bonus') + autoCard + S.upgrades.map((u, i) => u.cost == null ? '' : adBtn('up_' + u.id, 'ad_up_' + u.id)).join('') + ups;
   $('#tr').textContent = '+' + Number(S.energy_regen).toFixed(1) + ' ' + t('u_sec');
 }
 async function doUpgrade(id) {
@@ -872,6 +782,42 @@ function landing() {
   try { setS(await api('/me')); lang = S.lang; }
   catch (e) { $('#main').innerHTML = `<div class="card center" style="margin-top:60px">${t('e_unauthorized')}</div>`; return; }
   buildNav(); go('home');
+})();
+</script>
+<button id="snd" aria-label="Musiqa">♪</button>
+<script>
+// Sokin fon musiqasi: brauzerning o'zida yaratiladi (fayl va mualliflik muammosi yo'q).
+(() => {
+  const btn = document.getElementById('snd');
+  let ac, out, timer, step = 0, on = true, paused = false;
+  try { on = localStorage.getItem('music') !== '0'; } catch (e) {}
+  const chords = [[261.6,329.6,392,493.9],[220,261.6,329.6,392],[174.6,220,261.6,329.6],[196,246.9,293.7,392]];
+  function note(f, at, len, vol) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol, at + len * .3);
+    g.gain.linearRampToValueAtTime(0, at + len);
+    o.connect(g).connect(out); o.start(at); o.stop(at + len);
+  }
+  function bar() {
+    const ch = chords[step++ % 4], t = ac.currentTime + .05;
+    ch.forEach(f => note(f / 2, t, 5, .05));
+    [0, 1, 2, 3, 2].forEach((i, k) => note(ch[i] * 2, t + k * .8, 1.6, .035));
+  }
+  function play() {
+    if (paused) return;
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.connect(ac.destination); }
+    ac.resume(); if (!timer) { bar(); timer = setInterval(bar, 4000); }
+  }
+  function stop() { clearInterval(timer); timer = null; if (ac) ac.suspend(); }
+  const paint = () => btn.classList.toggle('off', !on);
+  btn.onclick = () => { on = !on; on ? play() : stop(); paint(); try { localStorage.setItem('music', on ? '1' : '0'); } catch (e) {} };
+  document.addEventListener('pointerdown', e => { if (on && e.target !== btn) play(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  document.addEventListener('ad:start', () => { paused = true; stop(); });
+  document.addEventListener('ad:end', () => { paused = false; if (on) play(); });
+  paint();
 })();
 </script>
 </body>
