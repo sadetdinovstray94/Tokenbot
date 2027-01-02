@@ -60,6 +60,7 @@ WELCOME_BONUS = 20
 REFERRAL_BONUS = 100
 AD_REWARD = 30          # 1 ta reklama ko'rgani uchun token
 AD_COOLDOWN = 30        # reklamalar orasidagi minimal soniya
+TOKENS_PER_AD = 10      # paket olish sharti: narxning har 10 tokeniga 1 ta ko'rilgan reklama
 AD_DAILY_CAP = 20       # kuniga TOKEN beradigan reklamalar (pul chiqimi shunga bog'liq)
 AD_TOTAL_CAP = 60       # kuniga barcha reklamalar (token + g'ildirak + avtokliker)
 # --- Tapalka ---
@@ -81,7 +82,7 @@ TAP_GOAL = 10000        # kunlik sandiq uchun kerakli BOSISHLAR soni (ball emas)
 CHEST_REWARD = 300
 # G'ildirak: yutuqlar katta, imkoni kichik. Og'irliklar yig'indisi 10000, ya'ni 100 = 1%.
 WHEEL_SLICES  = [0,    5,    50,  0,    10,   200, 0,    20,  5,    100, 0,    1000]
-WHEEL_WEIGHTS = [1600, 1000, 120, 1600, 1000, 10,  1600, 400, 1000, 40,  1629, 1]
+WHEEL_WEIGHTS = [1250, 1200, 220, 1250, 1600, 19,  1250, 700, 1200, 60,  1250, 1]
 # --- Tapalka kunlik reytingi (har kuni yarim tunda yakunlanadi) ---
 TAP_TOP_MIN_PRESSES = 100   # qatnashchi hisoblanish uchun (bo'sh akkauntlardan himoya)
 TAP_TOP_PRIZES = {          # g'oliblar soni -> sovrinlar
@@ -99,7 +100,7 @@ HUNT_PRIZE = 100            # g'olib mukofoti
 HUNT_MIN_MOVES = 12         # bundan qisqa o'yinda g'olib faqat ikkala to'lovni (30) oladi
 HUNT_DAILY_GAMES = 10       # bir o'yinchi uchun kunlik o'yinlar
 HUNT_PAIR_DAILY = 3         # bir xil ikki o'yinchi uchun (kelishib token yig'ishga qarshi)
-DAILY_BONUS = [10, 15, 20, 25, 30, 40, 60]
+DAILY_BONUS = [15, 20, 30, 40, 50, 60, 100]
 LEAGUES = [0, 2000, 10000, 50000, 200000]  # jami topilgan token bo'yicha ligalar chegarasi
 # --- Yangi o'yinlar (natija serverda tekshiriladi) ---
 MEMORY_PAIRS = 8
@@ -116,14 +117,14 @@ CATCH_MAX_SCORE = 60                          # natija mijozdan keladi, shuning 
 CATCH_POINTS = 5                              # TOKEN emas, BALL beradi (pul chiqimi yo'q)
 # Kunlik topshiriqlar (har kuni yangilanadi). field: daily jadvalidagi hisoblagich.
 QUESTS = [
-    {"id": "login", "type": "login", "field": "login", "goal": 1, "reward": 10},
-    {"id": "taps", "type": "taps", "field": "taps", "goal": 300, "reward": 15},
-    {"id": "taps2", "type": "taps", "field": "taps", "goal": 600, "reward": 30},
-    {"id": "spin", "type": "spin", "field": "spins", "goal": 1, "reward": 10},
-    {"id": "spin3", "type": "spin", "field": "spins", "goal": 3, "reward": 20},
-    {"id": "upgrade", "type": "upgrade", "field": "upgrades", "goal": 1, "reward": 15},
-    {"id": "ads", "type": "ads", "field": "ads", "goal": 3, "reward": 20},
-    {"id": "ads8", "type": "ads", "field": "ads", "goal": 8, "reward": 40},
+    {"id": "login", "type": "login", "field": "login", "goal": 1, "reward": 15},
+    {"id": "taps", "type": "taps", "field": "taps", "goal": 300, "reward": 25},
+    {"id": "taps2", "type": "taps", "field": "taps", "goal": 600, "reward": 45},
+    {"id": "spin", "type": "spin", "field": "spins", "goal": 1, "reward": 15},
+    {"id": "spin3", "type": "spin", "field": "spins", "goal": 3, "reward": 30},
+    {"id": "upgrade", "type": "upgrade", "field": "upgrades", "goal": 1, "reward": 20},
+    {"id": "ads", "type": "ads", "field": "ads", "goal": 3, "reward": 30},
+    {"id": "ads8", "type": "ads", "field": "ads", "goal": 8, "reward": 60},
 ]
 # Yutuqlar (bir marta olinadi, doimiy)
 ACHIEVEMENTS = [
@@ -530,6 +531,7 @@ def build_state(c, uid):
         "achievements": achievements,
         "partners": partners,
         "packs": PACKS,
+        "tokens_per_ad": TOKENS_PER_AD,
         "referral_bonus": REFERRAL_BONUS,
     }
 
@@ -941,9 +943,9 @@ async def redeem(body: RedeemIn, user=Depends(auth)):
     with tx() as c:
         if get_user(c, uid)["balance"] < pack["cost"]:
             raise HTTPException(400, "not_enough")
-        # har 8 token narxga kamida 1 ta reklama: zarar qilmaslik sharti
+        # har TOKENS_PER_AD token narxga kamida 1 ta reklama: zarar qilmaslik sharti
         used = c.execute("SELECT COALESCE(SUM(cost),0) AS n FROM orders WHERE user_id = ?", (uid,)).fetchone()["n"]
-        if ad_count(c, uid) < (int(used) + pack["cost"]) // 8:
+        if ad_count(c, uid) < (int(used) + pack["cost"]) // TOKENS_PER_AD:
             raise HTTPException(400, "need_ads")
         credit(c, uid, -pack["cost"], "order:" + pack["id"])
         oid = c.execute(
@@ -1032,13 +1034,10 @@ def drop_game(c, uid, game):
     c.execute("DELETE FROM games WHERE user_id = ? AND game = ?", (uid, game))
 
 
-# ------------------------------ Haftalik TOP ------------------------------
-# Sovrin jamg'armasi haftada ko'rilgan reklamaga bog'liq: har reklamaga 4 token.
-# Paket sharti (8 token = 1 reklama) bilan birga chiqim daromaddan oshmaydi (CPM >= 0.5, 100 gem ~ $1).
-TOKENS_PER_AD_POOL = 4
-TOP1_MAX = 17500        # 100 gem paketining 70%
-MIN_WEEK_ADS = 10       # reytingda qatnashish uchun
-SHARES = {3: [60, 25, 15], 5: [50, 20, 12, 10, 8], 10: [40, 15, 10, 8, 7, 6, 5, 4, 3, 2]}
+# ------------------------------ Haftalik mukofot ------------------------------
+# Poyga yo'q: har kim hafta davomida o'zi ko'rgan har bir reklama uchun token oladi (dushanba kuni).
+# Bu tokenlar paket sharti uchun "reklama" hisoblanmaydi, shuning uchun chiqimni oshirmaydi.
+WEEKLY_PER_AD = 10
 
 
 def week_days(back=0):
@@ -1048,31 +1047,24 @@ def week_days(back=0):
 
 
 def week_table(c, back=0):
+    """Haftada reklama ko'rgan hamma foydalanuvchilar."""
     days = week_days(back)
-    total = c.execute("SELECT COALESCE(SUM(ads),0) AS n FROM daily WHERE day BETWEEN ? AND ?", days).fetchone()["n"]
     rows = c.execute(
-        "SELECT d.user_id, u.first_name, SUM(d.ads) * 10 + SUM(CASE WHEN d.wins > 5 THEN 5 ELSE d.wins END) * 20 AS score"
-        " FROM daily d JOIN users u ON u.user_id = d.user_id WHERE u.banned = 0 AND d.day BETWEEN ? AND ?"
-        " GROUP BY d.user_id, u.first_name HAVING SUM(d.ads) >= ? ORDER BY score DESC, d.user_id",
-        (*days, MIN_WEEK_ADS)).fetchall()
-    k = 10 if len(rows) >= 40 else 5 if len(rows) >= 20 else 3
-    shares = SHARES[k]
-    pool = min(total * TOKENS_PER_AD_POOL, TOP1_MAX * 100 // shares[0])
-    top = [(r, pool * s // 100) for r, s in zip(rows, shares)]
-    return days[0], len(rows), top
+        "SELECT d.user_id, u.first_name, SUM(d.ads) AS ads FROM daily d JOIN users u ON u.user_id = d.user_id"
+        " WHERE u.banned = 0 AND d.day BETWEEN ? AND ? GROUP BY d.user_id, u.first_name"
+        " HAVING SUM(d.ads) > 0 ORDER BY ads DESC, d.user_id", days).fetchall()
+    return days[0], rows
 
 
 def settle_week(c):
-    # Arzon tekshiruv birinchi: o'tgan hafta allaqachon to'langan bo'lsa og'ir hisob-kitob qilinmaydi
-    # (bu funksiya har bir so'rovda chaqiriladi).
+    # Arzon tekshiruv birinchi (bu funksiya har bir so'rovda chaqiriladi).
     if c.execute("SELECT 1 FROM weekly_paid WHERE week = ?", (week_days(1)[0],)).fetchone():
         return
-    week, _, top = week_table(c, back=1)
+    week, rows = week_table(c, back=1)
     if c.execute("INSERT INTO weekly_paid (week) VALUES (?) ON CONFLICT DO NOTHING", (week,)).rowcount != 1:
         return
-    for r, prize in top:
-        if prize:
-            credit(c, r["user_id"], prize, "top")
+    for r in rows:
+        credit(c, r["user_id"], int(r["ads"]) * WEEKLY_PER_AD, "weekly")
 
 
 def ad_count(c, uid):
@@ -1080,7 +1072,7 @@ def ad_count(c, uid):
     seen = c.execute("SELECT COALESCE(SUM(ads),0) AS n FROM daily WHERE user_id = ?", (uid,)).fetchone()["n"]
     won = c.execute("SELECT COALESCE(SUM(delta),0) AS n FROM ledger WHERE user_id = ? AND reason = 'top'",
                     (uid,)).fetchone()["n"]
-    return int(seen) + int(won) // 8
+    return int(seen) + int(won) // TOKENS_PER_AD
 
 
 # ------------------------------ Tapalka kunlik reytingi ------------------------------
@@ -1139,10 +1131,15 @@ def taptop(user=Depends(auth)):
 
 @app.get("/api/weekly")
 def weekly(user=Depends(auth)):
+    uid = user["id"]
     with tx() as c:
-        _, n, top = week_table(c)
-    return {"players": n, "top": [{"name": r["first_name"] or "?", "score": int(r["score"]), "prize": pr,
-                                   "me": r["user_id"] == user["id"]} for r, pr in top]}
+        settle_week(c)
+        _, rows = week_table(c)
+    users = [{"name": r["first_name"] or "?", "ads": int(r["ads"]), "tokens": int(r["ads"]) * WEEKLY_PER_AD,
+              "me": r["user_id"] == uid} for r in rows]
+    mine = next((x for x in users if x["me"]), {"ads": 0, "tokens": 0})
+    return {"per_ad": WEEKLY_PER_AD, "players": len(users), "total_ads": sum(x["ads"] for x in users),
+            "me": {"ads": mine["ads"], "tokens": mine["tokens"]}, "users": users[:100]}
 
 
 # --------------------------- Olmos ovi (onlayn) ---------------------------
