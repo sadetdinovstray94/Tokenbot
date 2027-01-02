@@ -296,7 +296,7 @@ en: {
   language:"Language", orders:"My orders", history:"History", empty:"Nothing here yet",
   enter_id:"Enter your game ID", confirm:"Confirm", order_ok:"Order sent! We will top up soon.",
   pending:"Pending", done:"Done", demo_ad:"Demo ad", share_text:"Play and get game currency for free!",
-  e_cooldown:"Please wait a bit", e_cap:"Daily ad limit reached", e_not_enough:"Not enough tokens",
+  e_cooldown:"Please wait a bit", e_wait_ad:"Ad not confirmed yet. Try again", e_cap:"Daily ad limit reached", e_not_enough:"Not enough tokens",
   e_already:"Already claimed", e_not_ready:"Not ready yet", e_no_spin:"No spins left",
   e_bad_player_id:"Check the game ID", e_not_subscribed:"Subscription not found",
   e_unauthorized:"Open this app from Telegram", e_generic:"Something went wrong",
@@ -330,7 +330,7 @@ ru: {
   language:"Язык", orders:"Мои заказы", history:"История", empty:"Пока пусто",
   enter_id:"Введи свой игровой ID", confirm:"Подтвердить", order_ok:"Заказ отправлен! Скоро пополним.",
   pending:"В обработке", done:"Выполнен", demo_ad:"Демо-реклама", share_text:"Играй и получай игровую валюту бесплатно!",
-  e_cooldown:"Подожди немного", e_cap:"Дневной лимит рекламы исчерпан", e_not_enough:"Недостаточно токенов",
+  e_cooldown:"Подожди немного", e_wait_ad:"Реклама ещё не подтверждена. Попробуй снова", e_cap:"Дневной лимит рекламы исчерпан", e_not_enough:"Недостаточно токенов",
   e_already:"Уже получено", e_not_ready:"Ещё не готово", e_no_spin:"Вращений нет",
   e_bad_player_id:"Проверь игровой ID", e_not_subscribed:"Подписка не найдена",
   e_unauthorized:"Открой приложение из Telegram", e_generic:"Что-то пошло не так",
@@ -364,7 +364,7 @@ uz: {
   language:"Til", orders:"Buyurtmalarim", history:"Tarix", empty:"Hozircha bo'sh",
   enter_id:"O'yin ID raqamingizni kiriting", confirm:"Tasdiqlash", order_ok:"Buyurtma yuborildi! Tez orada to'ldiramiz.",
   pending:"Kutilmoqda", done:"Bajarildi", demo_ad:"Demo reklama", share_text:"O'ynab, o'yin valyutasini bepul oling!",
-  e_cooldown:"Biroz kuting", e_cap:"Kunlik reklama limiti tugadi", e_not_enough:"Token yetarli emas",
+  e_cooldown:"Biroz kuting", e_wait_ad:"Reklama hali tasdiqlanmadi. Qayta urinib ko'ring", e_cap:"Kunlik reklama limiti tugadi", e_not_enough:"Token yetarli emas",
   e_already:"Allaqachon olingan", e_not_ready:"Hali tayyor emas", e_no_spin:"Aylantirish qolmadi",
   e_bad_player_id:"O'yin ID ni tekshiring", e_not_subscribed:"Obuna topilmadi",
   e_unauthorized:"Ilovani Telegram ichidan oching", e_generic:"Nimadir xato ketdi",
@@ -435,24 +435,24 @@ let adCtl = null;
 const CFG = {bot: '', block_id: ''};
 function showAd() {
   const bid = String((S && S.ad.block_id) || CFG.block_id || '');
-  if (bid) {
-    // Haqiqiy blok ulangan: mukofot FAQAT reklama oxirigacha ko'rilganda (done === true).
-    // SDK yuklanmasa demo-reklama ko'rsatilmaydi (aks holda bepul token berib yuborilardi).
-    if (!window.Adsgram) { toast(t('ad_off')); return Promise.resolve(false); }
-    try { adCtl = adCtl || window.Adsgram.init({blockId: bid, debug: false}); }
-    catch (e) { toast(t('ad_none')); return Promise.resolve(false); }
-    document.dispatchEvent(new Event('ad:start'));
-    return adCtl.show()
-      .then(r => !!(r && r.done))
-      .catch(r => { if (r && r.error) toast(t('ad_none')); return false; })
-      .finally(() => document.dispatchEvent(new Event('ad:end')));  // yopib qo'yish = xato emas, jimgina
+  if (!bid) { toast(t('ad_off')); return Promise.resolve(false); }
+  // Haqiqiy blok ulangan: mukofot FAQAT reklama oxirigacha ko'rilganda (done === true).
+  // SDK yuklanmasa demo-reklama ko'rsatilmaydi (aks holda bepul token berib yuborilardi).
+  if (!window.Adsgram) { toast(t('ad_off')); return Promise.resolve(false); }
+  try { adCtl = adCtl || window.Adsgram.init({blockId: bid, debug: false}); }
+  catch (e) { toast(t('ad_none')); return Promise.resolve(false); }
+  document.dispatchEvent(new Event('ad:start'));
+  return adCtl.show()
+    .then(r => !!(r && r.done))
+    .catch(r => { if (r && r.error) toast(t('ad_none')); return false; })
+    .finally(() => document.dispatchEvent(new Event('ad:end')));  // yopib qo'yish = xato emas, jimgina
+}
+// AdsGram tasdig'i serverga biroz kechikib kelishi mumkin: bir necha marta qayta so'raymiz.
+async function claimAd(purpose) {
+  for (let i = 0; ; i++) {
+    try { return await api('/ad/reward', {purpose}); }
+    catch (e) { if (e.message !== 'wait_ad' || i >= 7) throw e; await sleep(1500); }
   }
-  return new Promise(res => {
-    let n = 5; const m = $('#modal'); m.classList.remove('hidden'); m.onclick = null;
-    const draw = () => m.innerHTML = `<div class="sheet center"><div class="mut">${t('demo_ad')}</div><div class="big" style="justify-content:center">${n}</div></div>`;
-    draw();
-    const iv = setInterval(() => { n--; if (n <= 0) { clearInterval(iv); closeSheet(); res(true); } else draw(); }, 1000);
-  });
 }
 async function watchAd(purpose) {
   const w = Math.ceil((adReadyAt - Date.now()) / 1000);
@@ -461,7 +461,7 @@ async function watchAd(purpose) {
   try {
     if (view === 'tap') await flushTaps();
     const prev = S.auto.level;
-    setS(await api('/ad/reward', {purpose}));
+    setS(await claimAd(purpose));
     if (purpose === 'autorun') toast(t('auto_started', Math.round(S.auto.run_seconds / 60)));
     else if (purpose === 'auto') toast(S.auto.level > prev ? t('auto_up', S.auto.level) : t('auto_ads', S.auto.ads_have, S.auto.ads_need));
     else toast(purpose === 'spin' ? '+1 ' + t('spin') : purpose === 'tokens' ? '+' + S.ad.reward : '✓');

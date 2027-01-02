@@ -44,6 +44,7 @@ DB_PATH = os.getenv("DB_PATH", os.path.join(BASE, "game.db"))
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 USE_PG = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 AD_BLOCK_ID = os.getenv("AD_BLOCK_ID", "")  # reklama tarmog'i (masalan Adsgram) bergan blok ID
+ADSGRAM_SECRET = os.getenv("ADSGRAM_SECRET", "").strip()  # Reward URL uchun maxfiy kalit
 TZ_OFFSET = 5 * 3600  # Toshkent vaqti: "kun" yarim tunda almashadi
 
 if USE_PG:
@@ -723,11 +724,21 @@ def daily_claim(user=Depends(auth)):
         return build_state(c, uid)
 
 
+@app.get("/api/adsgram/reward")
+def adsgram_callback(userid: int, key: str = ""):
+    """AdsGram Reward URL: reklama ko'rilganini AdsGram serveri tasdiqlaydi."""
+    if not ADSGRAM_SECRET or not hmac.compare_digest(key.encode(), ADSGRAM_SECRET.encode()):
+        raise HTTPException(403, "forbidden")
+    with tx() as c:
+        save_game(c, userid, "adcb", time.time())
+    return {"ok": True}
+
+
 @app.post("/api/ad/reward")
 def ad_reward(body: AdIn, user=Depends(auth)):
-    """DIQQAT: hozir mijoz "reklama ko'rdim" deganiga ishonadi (kuniga limit va pauza bilan).
-    Haqiqiy ishga tushirishdan oldin reklama tarmog'ining server-to-server (callback)
-    tasdig'ini ulang, aks holda foydalanuvchilar soxta so'rov yuborishi mumkin."""
+    """ADSGRAM_SECRET berilgan bo'lsa, mukofot faqat AdsGram tasdig'idan keyin beriladi."""
+    if not AD_BLOCK_ID:
+        raise HTTPException(400, "ad_off")
     if body.purpose not in ("tokens", "spin", "auto", "autorun", "energy", "bonus",
                             "up_tap", "up_emax", "up_regen"):
         raise HTTPException(400, "generic")
@@ -750,6 +761,11 @@ def ad_reward(body: AdIn, user=Depends(auth)):
             raise HTTPException(400, "max_level")
         if now - u["last_ad_ts"] < AD_COOLDOWN:
             raise HTTPException(400, "cooldown")
+        if ADSGRAM_SECRET:
+            row = c.execute("SELECT state FROM games WHERE user_id = ? AND game = 'adcb'", (uid,)).fetchone()
+            if not row or now - json.loads(row["state"]) > 600:
+                raise HTTPException(400, "wait_ad")
+            drop_game(c, uid, "adcb")  # bitta tasdiq = bitta mukofot
         c.execute("UPDATE users SET last_ad_ts = ? WHERE user_id = ?", (now, uid))
         c.execute("UPDATE daily SET ads = ads + 1 WHERE user_id = ? AND day = ?", (uid, day))
         if body.purpose == "tokens":
